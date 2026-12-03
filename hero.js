@@ -3,8 +3,6 @@ const header = document.querySelector(".site-header");
 const story = document.querySelector(".brand-story");
 const question = story.querySelector(".perspective");
 const connection = story.querySelector(".experience");
-const connectionPanel = story.querySelector(".connection-panel");
-const diagram = story.querySelector(".connection-diagram");
 const promise = story.querySelector(".promise");
 const art = story.querySelector(".story-art");
 const squares = [...art.querySelectorAll(".story-square")];
@@ -12,6 +10,9 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const storyViewport = window.matchMedia("(min-height: 590px) and (prefers-reduced-motion: no-preference)");
 const backToTop = document.querySelector(".back-to-top");
 const headerWordmark = header.querySelector(".wordmark");
+const headerLinks = [...header.querySelectorAll("nav a")];
+const headerSections = headerLinks.map(link => document.getElementById(link.hash.slice(1)));
+let currentHeaderLink;
 
 const clamp = value => Math.min(1, Math.max(0, value));
 function ramp(value, start, end) {
@@ -25,106 +26,98 @@ const px = value => `${value.toFixed(2)}px`;
 const concernButtons = [...question.querySelectorAll(".concern-choice")];
 const concernAnnouncement = question.querySelector(".concern-announcement");
 const concernNext = question.querySelector(".concern-next");
-let clearConcernSelection;
+const concernAction = question.querySelector(".concern-action");
+const narrowConcernLayout = window.matchMedia("(max-width: 767px)");
+let selectedConcern;
+
+function placeConcernAction() {
+  const answer = narrowConcernLayout.matches && question.querySelector(".concern-answer:not([hidden])");
+  const target = answer ? answer.parentElement : concernAction;
+  if (concernNext.parentElement === target) return;
+
+  const focused = document.activeElement === concernNext;
+  target.append(concernNext);
+  if (focused) concernNext.focus({ preventScroll: true });
+}
+
+narrowConcernLayout.addEventListener("change", placeConcernAction);
 
 concernButtons.forEach(button => {
-  const answer = button.querySelector(".concern-answer");
-  let pointerInside = false;
-  let keyboardFocus = false;
-  let selected = false;
-  let dismissed = false;
-
-  function setOrigin(event) {
-    if (!reducedMotion.matches) {
-      const currentRadius = parseFloat(getComputedStyle(answer).clipPath.slice(7));
-      // Keep the same origin while reversing a reveal that is still in progress.
-      if (currentRadius > 0) return;
-    }
-    const bounds = button.getBoundingClientRect();
-    const x = event ? clamp((event.clientX - bounds.left) / bounds.width) * 100 : 50;
-    const y = event ? clamp((event.clientY - bounds.top) / bounds.height) * 100 : 50;
-    button.style.setProperty("--reveal-x", x + "%");
-    button.style.setProperty("--reveal-y", y + "%");
-  }
-
-  function sync(announce = false) {
-    const open = selected || (!dismissed && (pointerInside || keyboardFocus));
-    button.setAttribute("aria-expanded", String(open));
-    button.toggleAttribute("data-selected", selected);
-    answer.setAttribute("aria-hidden", String(!open));
-    if (!open) return;
-    concernNext.hidden = false;
-    if (announce) concernAnnouncement.textContent = answer.textContent.trim();
-  }
-
-  button.addEventListener("pointerenter", event => {
-    if (event.pointerType !== "mouse") return;
-    setOrigin(event);
-    dismissed = false;
-    pointerInside = true;
-    sync();
-  });
-  button.addEventListener("pointerleave", () => {
-    pointerInside = false;
-    sync();
-  });
-  button.addEventListener("focus", () => {
-    if (!button.matches(":focus-visible")) return;
-    setOrigin();
-    keyboardFocus = true;
-    dismissed = false;
-    sync(true);
-  });
-  button.addEventListener("blur", () => {
-    keyboardFocus = false;
-    sync();
-  });
+  const answer = document.getElementById(button.getAttribute("aria-controls"));
   button.addEventListener("click", event => {
-    if (selected) return;
-    clearConcernSelection?.();
-    if (!pointerInside && !keyboardFocus) setOrigin(event.detail ? event : undefined);
-    dismissed = false;
-    selected = true;
-    clearConcernSelection = () => {
-      selected = false;
-      sync();
-    };
-    sync(true);
-  });
-  document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || selected || button.getAttribute("aria-expanded") !== "true") return;
-    dismissed = true;
-    sync();
+    const opening = selectedConcern !== button;
+    selectedConcern?.setAttribute("aria-expanded", "false");
+    question.querySelector(".concern-answer:not([hidden])")?.setAttribute("hidden", "");
+    selectedConcern = opening ? button : undefined;
+    concernAnnouncement.textContent = "";
+    if (!opening) {
+      placeConcernAction();
+      return;
+    }
+
+    button.setAttribute("aria-expanded", "true");
+    answer.hidden = false;
+    concernAnnouncement.textContent = answer.textContent.trim();
+    placeConcernAction();
+    if (event.detail && narrowConcernLayout.matches) {
+      concernNext.scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
+    }
   });
 });
 
-const questionEntry = new IntersectionObserver(([entry], observer) => {
-  if (!entry.isIntersecting) return;
-  question.classList.add("is-entering");
-  observer.disconnect();
-}, { threshold: .16 });
-questionEntry.observe(question);
+if (!reducedMotion.matches) {
+  const questionHeading = question.querySelector(".question-heading");
+  question.classList.add("is-awaiting-entry");
+  const questionEntry = new IntersectionObserver(([entry], observer) => {
+    if (!question.classList.contains("is-awaiting-entry")) {
+      observer.disconnect();
+      return;
+    }
+    if (hero.classList.contains("is-portal-active")) return;
+    const headingPassed = entry.boundingClientRect.bottom <= 0;
+    if (entry.intersectionRatio < .35 && !headingPassed) return;
 
-question.querySelector(".concern-next").addEventListener("click", event => {
+    question.classList.replace("is-awaiting-entry", "is-entering");
+    observer.disconnect();
+  }, { threshold: .35 });
+  questionEntry.observe(questionHeading);
+}
+
+function navigateToSection(event) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
       event.shiftKey || event.altKey) return;
 
   event.preventDefault();
   if (location.hash !== event.currentTarget.hash) history.pushState(null, "", event.currentTarget.hash);
-  connection.focus({ preventScroll: true });
-  connection.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
-});
+  const section = document.getElementById(event.currentTarget.hash.slice(1));
+  section.focus({ preventScroll: true });
+  section.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
+}
+
+[...headerLinks, concernNext].forEach(link => link.addEventListener("click", navigateToSection));
+
+function updateCurrentHeaderLink() {
+  const readingLine = Math.min(90, window.innerHeight / 2);
+  const sectionIndex = headerSections.findIndex(section => {
+    const { top, bottom } = section.getBoundingClientRect();
+    return top <= readingLine && bottom > readingLine;
+  });
+  const activeLink = headerLinks[sectionIndex];
+  if (activeLink === currentHeaderLink) return;
+
+  currentHeaderLink?.removeAttribute("aria-current");
+  activeLink?.setAttribute("aria-current", "location");
+  currentHeaderLink = activeLink;
+}
 
 function paintSharedArt(connectionProgress, connectionTop, width, height) {
-  const panelBox = connectionPanel.getBoundingClientRect();
-  const diagramBox = diagram.getBoundingClientRect();
   const tile = squares[0].offsetWidth;
-  const step = (diagramBox.width - tile) / 2;
+  const step = tile * (window.innerWidth <= 767 ? .2 : .24);
   const separation = ramp(connectionTop / height, 1.03, 0);
   const zoom = ramp(connectionProgress, .48, 1.29);
   const highlight = ramp(connectionProgress, .19, .64);
-  const stageX = mix(width / 2, diagramBox.left - panelBox.left + tile / 2 + step, separation);
-  const stageY = mix(height * .57, diagramBox.top - panelBox.top + tile / 2 + step, separation);
+  const stageX = width / 2;
+  const stageY = height * .57;
 
   art.style.setProperty("--art-x", px(stageX));
   art.style.setProperty("--art-y", px(stageY));
@@ -143,10 +136,6 @@ function paintSharedArt(connectionProgress, connectionTop, width, height) {
   art.style.setProperty("--overlap-scale", mix(1, scale, zoom));
   art.style.setProperty("--overlap-opacity", mix(.13, .92, highlight) * separation + zoom * .08);
 
-  const copy = ramp(separation, .52, .98) * (1 - ramp(zoom, .04, .52));
-  const labels = ramp(connectionTop / height, .045, 0) * (1 - ramp(zoom, .02, .43));
-  story.style.setProperty("--connection-opacity", copy);
-  story.style.setProperty("--label-opacity", labels);
   return zoom;
 }
 
@@ -164,6 +153,7 @@ function render() {
   const readProgress = scrollRange > 0 ? clamp(scrollTop / scrollRange) : 0;
   backToTop.style.setProperty("--read-progress", `${readProgress * 100}%`);
   header.classList.toggle("is-compact", scrollTop > 65);
+  updateCurrentHeaderLink();
   if (!storyViewport.matches) return;
 
   const width = art.clientWidth;
@@ -172,7 +162,7 @@ function render() {
   const connectionBox = connection.getBoundingClientRect();
   const promiseTop = promise.getBoundingClientRect().top;
   // Keep advancing the shared artwork while the promise section enters the viewport.
-  const connectionProgress = -connectionBox.top / (connectionBox.height - height);
+  const connectionProgress = -connectionBox.top / Math.max(1, connectionBox.height - height);
   const handoff = clamp(1 - heroBottom / height);
 
   hero.style.setProperty("--hero-art-offset", px(handoff * height * .16));
@@ -209,39 +199,96 @@ document.fonts.ready.then(scheduleRender);
 syncStoryMotion();
 
 const loader = document.querySelector(".site-loader");
-const ringPointer = window.matchMedia("(any-hover: hover) and (any-pointer: fine)");
-const heroCursorRing = document.createElement("span");
-heroCursorRing.className = "hero-cursor-ring";
-heroCursorRing.setAttribute("aria-hidden", "true");
-heroCursorRing.hidden = true;
-document.body.append(heroCursorRing);
+const ringPointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+const cursorRing = document.createElement("span");
+cursorRing.className = "site-cursor-ring";
+cursorRing.setAttribute("aria-hidden", "true");
+cursorRing.hidden = true;
+document.body.append(cursorRing);
 
-function hideHeroCursorRing() {
+const storyOverlap = art.querySelector(".story-overlap");
+const cursorControls = "a[href], button, input, textarea, select, summary, [contenteditable]:not([contenteditable='false']), [role='button'], [role='link']";
+let cursorPoint;
+let cursorFrame = 0;
+let cursorPress;
+
+function hideCursorRing() {
+  cursorPoint = undefined;
+  cancelAnimationFrame(cursorFrame);
+  cursorFrame = 0;
+  cursorPress?.cancel();
   document.body.classList.remove("has-ring-cursor");
-  heroCursorRing.hidden = true;
+  cursorRing.hidden = true;
 }
 
-document.addEventListener("pointermove", event => {
+function isLightCursorSurface(target, x, y) {
+  if (target.closest(".button, .concern-answer, .skip-link, .concern-next:is(:hover, :focus-visible, :active)")) return true;
+  if (target.closest(".site-header.is-compact .header-inner, .back-to-top")) return false;
+  if (target.closest(".site-header")) {
+    target = document.elementsFromPoint(x, y).find(element => !element.closest(".site-header")) ?? document.body;
+  }
+  if (target.closest(".hero, .perspective, .site-footer")) return false;
+  if (!storyViewport.matches) return !target.closest(".promise");
+  if (!target.closest(".promise")) return true;
+
+  const { left, right, top, bottom } = storyOverlap.getBoundingClientRect();
+  const overOverlap = x >= left && x <= right && y >= top && y <= bottom;
+  return !overOverlap || Number(getComputedStyle(storyOverlap).opacity) < .6;
+}
+
+function updateCursorRing(event) {
   if (event.pointerType !== "mouse" || !ringPointer.matches || reducedMotion.matches ||
-      !loader.hidden || event.target.closest("a, button, input, textarea, select, summary, [contenteditable]")) {
-    hideHeroCursorRing();
-    return;
+      !loader.hidden) {
+    hideCursorRing();
+    return false;
   }
 
-  heroCursorRing.style.left = `${event.clientX}px`;
-  heroCursorRing.style.top = `${event.clientY}px`;
-  heroCursorRing.hidden = false;
+  const { clientX, clientY } = event;
+  const target = document.elementFromPoint(clientX, clientY);
+  if (!target) {
+    hideCursorRing();
+    return false;
+  }
+
+  cursorPoint = { pointerType: "mouse", clientX, clientY };
+  const control = target.closest(cursorControls);
+  cursorRing.classList.toggle("is-interactive", Boolean(control && !control.matches(":disabled, [aria-disabled='true']")));
+  cursorRing.classList.toggle("is-on-light", isLightCursorSurface(target, clientX, clientY));
+  cursorRing.style.left = `${clientX}px`;
+  cursorRing.style.top = `${clientY}px`;
+  cursorRing.hidden = false;
   document.body.classList.add("has-ring-cursor");
-});
-document.documentElement.addEventListener("pointerleave", hideHeroCursorRing);
-window.addEventListener("scroll", hideHeroCursorRing, { passive: true });
-window.addEventListener("blur", hideHeroCursorRing);
-ringPointer.addEventListener("change", hideHeroCursorRing);
-reducedMotion.addEventListener("change", hideHeroCursorRing);
+  return true;
+}
+
+function scheduleCursorUpdate() {
+  if (!cursorPoint || cursorFrame) return;
+  cursorFrame = requestAnimationFrame(() => {
+    cursorFrame = 0;
+    updateCursorRing(cursorPoint);
+  });
+}
+
+document.addEventListener("pointermove", updateCursorRing);
+document.documentElement.addEventListener("pointerleave", hideCursorRing);
+window.addEventListener("scroll", scheduleCursorUpdate, { passive: true });
+window.addEventListener("resize", scheduleCursorUpdate);
+window.addEventListener("blur", hideCursorRing);
+ringPointer.addEventListener("change", hideCursorRing);
+reducedMotion.addEventListener("change", hideCursorRing);
 
 document.addEventListener("pointerdown", event => {
+  const ringVisible = updateCursorRing(event);
   if (event.button !== 0 || event.pointerType === "touch" ||
       reducedMotion.matches || !loader.hidden) return;
+
+  if (ringVisible) {
+    cursorPress?.cancel();
+    cursorPress = cursorRing.animate(
+      [{ transform: "scale(.76)" }, { transform: "scale(1)" }],
+      { duration: 180, easing: "ease-out" },
+    );
+  }
 
   const droplet = document.createElement("span");
   droplet.className = "cursor-droplet";
@@ -288,8 +335,13 @@ function startLoader() {
   } catch {
     // Use the first-visit timing when browser storage is unavailable.
   }
-  const minimumIntro = returning ? 1350 : 1650;
-  const maximumIntro = returning ? 1900 : 2200;
+  const loaderStyle = getComputedStyle(loader);
+  const lineDuration = parseFloat(loaderStyle.getPropertyValue("--loader-line-duration"));
+  const stepDuration = parseFloat(loaderStyle.getPropertyValue("--loader-step-duration"));
+  const stepSequenceDuration = stepDuration * 3;
+  const analysisDelay = lineDuration * 2 + stepSequenceDuration;
+  const minimumIntro = (returning ? 1350 : 1650) + stepSequenceDuration;
+  const maximumIntro = (returning ? 1900 : 2200) + stepSequenceDuration;
   const revealTimeout = returning ? 1570 : 1790;
   document.body.classList.toggle("is-quick-intro", returning);
   const startedAt = performance.now();
@@ -306,7 +358,7 @@ function startLoader() {
 
   function paintLoaderProgress(percent) {
     progress.textContent = String(Math.floor(percent));
-    loader.style.setProperty("--loader-content-reveal", ramp(percent, 0, 34));
+    loader.style.setProperty("--loader-analysis-progress", percent / 100);
   }
 
   function updateProgress(now) {
@@ -319,7 +371,9 @@ function startLoader() {
       return;
     }
 
-    paintLoaderProgress(Math.min(99, elapsed / minimumIntro * 100));
+    const analysisElapsed = Math.max(0, elapsed - analysisDelay);
+    const analysisDuration = minimumIntro - analysisDelay;
+    paintLoaderProgress(Math.min(99, analysisElapsed / analysisDuration * 100));
     progressFrame = requestAnimationFrame(updateProgress);
   }
 
@@ -332,63 +386,3 @@ loader.addEventListener("transitionend", event => {
 reducedMotion.addEventListener("change", closeLoader);
 startLoader();
 
-const heroCta = document.querySelector(".hero-cta");
-let cancelCtaScroll;
-
-heroCta.addEventListener("click", event => {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
-      event.ctrlKey || event.shiftKey || event.altKey || reducedMotion.matches) return;
-
-  event.preventDefault();
-  cancelCtaScroll?.();
-  const startY = window.scrollY;
-  const destination = question.getBoundingClientRect().top + startY -
-    (parseFloat(getComputedStyle(question).scrollMarginTop) || 0);
-  const startedAt = performance.now();
-  const feedback = heroCta.animate([
-    { transform: "scale(1)", offset: 0 },
-    { transform: "scale(.98)", offset: .29 },
-    { transform: "scale(1.012)", offset: .69 },
-    { transform: "scale(1)", offset: 1 },
-  ], { duration: 360, easing: "ease-out" });
-  const interruption = new AbortController();
-  const { signal } = interruption;
-  let animationFrame;
-
-  function stop() {
-    cancelAnimationFrame(animationFrame);
-    feedback.cancel();
-    interruption.abort();
-    cancelCtaScroll = undefined;
-  }
-
-  cancelCtaScroll = stop;
-  for (const type of ["wheel", "touchstart", "pointerdown", "popstate"]) {
-    window.addEventListener(type, stop, { passive: true, signal });
-  }
-  window.addEventListener("keydown", input => {
-    if (["Tab", "Escape", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "].includes(input.key)) stop();
-  }, { signal });
-  reducedMotion.addEventListener("change", () => {
-    stop();
-    question.scrollIntoView({ behavior: "instant" });
-    question.focus({ preventScroll: true });
-  }, { signal });
-
-  function advance(now) {
-    const progress = clamp((now - startedAt - 160) / 1550);
-    if (progress > 0) {
-      if (location.hash !== heroCta.hash) history.pushState(null, "", heroCta.hash);
-      const eased = progress ** 3 * (10 + progress * (-15 + progress * 6));
-      window.scrollTo({ top: mix(startY, destination, eased), behavior: "instant" });
-    }
-    if (progress < 1) {
-      animationFrame = requestAnimationFrame(advance);
-      return;
-    }
-    stop();
-    question.focus({ preventScroll: true });
-  }
-
-  animationFrame = requestAnimationFrame(advance);
-});
