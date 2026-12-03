@@ -1,12 +1,16 @@
 (() => {
   const hero = document.querySelector(".hero");
   const cta = hero.querySelector(".hero-cta");
+  const surface = cta.querySelector(".hero-cta-surface");
   const loader = document.querySelector(".site-loader");
-  const objects = [...hero.querySelectorAll(".hero-water")].map(element => ({
+  const objects = [...hero.querySelectorAll(".hero-water")].map((element, index) => ({
     element, x: 0, y: 0, vx: 0, vy: 0, deformation: 0,
+    strength: index === 0 ? .94 : 1,
+    stiffness: index === 0 ? 105 : 128,
+    damping: index === 0 ? 19 : 21,
   }));
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const distantPull = 30;
+  const fullTravel = 160;
   const waterLimit = 80;
   const buttonRange = 160;
   const buttonLimit = 12;
@@ -16,6 +20,10 @@
   let touchId;
   let frame = 0;
   let previousTime = 0;
+  let light = 0;
+  let gatherBlend = 0;
+  let gatherDistance = 0;
+  let wasGathered = false;
 
   function measureRadii() {
     for (const object of objects) {
@@ -36,15 +44,17 @@
     const distance = Math.hypot(x, y);
     const distanceFromVisibleCenter = Math.hypot(x - object.x, y - object.y);
     const surfaceDistance = distanceFromVisibleCenter - center.radius;
-    const nearby = smoothStep(1 - Math.max(0, surfaceDistance) / 210);
+    const nearby = smoothStep(1 - Math.max(0, distance - center.radius) / 210);
     const depth = smoothStep(1 - distanceFromVisibleCenter / (center.radius + 60));
     const deformation = smoothStep(1 - Math.max(0, surfaceDistance) / 42) * (.38 + .62 * depth);
-    const pull = Math.min(distance * .85, distantPull + (waterLimit - distantPull) * nearby);
+    const activity = smoothStep(point.travel / fullTravel);
+    const distantPull = 14 + 38 * activity;
+    const nearbyPull = 57 + (waterLimit - 57) * activity;
+    const pull = Math.min(distance * .85, (distantPull + (nearbyPull - distantPull) * nearby) * object.strength);
     return {
       x: distance ? x * pull / distance : 0,
       y: distance ? y * pull / distance : 0,
       deformation,
-      limit: nearby === 0 ? distantPull : waterLimit,
     };
   }
 
@@ -58,49 +68,59 @@
     return { x: dx * pull / distance, y: dy * pull / distance };
   }
 
-  function gatherSlots(centers, rect) {
-    const dx = centers[1].x - centers[0].x;
-    const dy = centers[1].y - centers[0].y;
-    const distance = Math.hypot(dx, dy) || 1;
-    const x = dx / distance;
-    const y = dy / distance;
-    const padding = buttonLimit + 14;
-    const support = (Math.abs(x) * rect.width + Math.abs(y) * rect.height) / 2 + padding;
-    const cx = (rect.left + rect.right) / 2;
-    const cy = (rect.top + rect.bottom) / 2;
-    return centers.map((center, i) => {
-      const sign = i === 0 ? -1 : 1;
-      const reach = support + center.radius;
-      return { x: cx + sign * reach * x - center.x, y: cy + sign * reach * y - center.y };
+  function capsuleDistance(x, y, capsule) {
+    return Math.hypot(x - Math.max(-capsule.segment, Math.min(capsule.segment, x)), y);
+  }
+
+  function gatherSlots(centers, capsule, time) {
+    const [upper, lower] = objects.map(({ element }) => ({
+      x: element.offsetLeft,
+      y: element.offsetTop + element.offsetWidth / 2,
+    }));
+    const dx = Math.max(1, lower.x - upper.x);
+    const dy = Math.max(1, lower.y - upper.y);
+    const length = Math.hypot(dx, dy);
+    const x = dx / length;
+    const y = dy / length;
+
+    return centers.map((center, index) => {
+      const sign = index === 0 ? -1 : 1;
+      const distance = capsule.radius + center.radius + 20;
+      const straight = distance / y;
+      const reach = straight * x <= capsule.segment ? straight :
+        capsule.segment * x + Math.sqrt(distance ** 2 - (capsule.segment * y) ** 2);
+      const phase = time / (index === 0 ? 680 : 820) + index * 1.4;
+      const drift = Math.sin(phase) * 4;
+      const radial = Math.cos(phase) * 1.5;
+      return {
+        x: capsule.x + sign * (reach + radial) * x - drift * y - center.x,
+        y: capsule.y + sign * (reach + radial) * y + drift * x - center.y,
+      };
     });
   }
 
-  function keepButtonClear(centers, offsets, slots, rect) {
-    const cx = (rect.left + rect.right) / 2;
-    const cy = (rect.top + rect.bottom) / 2;
+  function keepButtonClear(centers, offsets, capsule) {
     return offsets.map((offset, index) => {
       const center = centers[index];
-      const x = center.x + offset.x - cx;
-      const y = center.y + offset.y - cy;
-      const nearestX = Math.max(0, Math.abs(x) - rect.width / 2 - buttonLimit);
-      const nearestY = Math.max(0, Math.abs(y) - rect.height / 2 - buttonLimit);
-      const clearance = center.radius + 4;
-      if (Math.hypot(nearestX, nearestY) >= clearance) return offset;
-
-      const slot = slots[index];
-      let blocked = 0;
-      let safe = 1;
-      for (let i = 0; i < 12; i++) {
-        const middle = (blocked + safe) / 2;
-        const mx = x + (slot.x - offset.x) * middle;
-        const my = y + (slot.y - offset.y) * middle;
-        const ox = Math.max(0, Math.abs(mx) - rect.width / 2 - buttonLimit);
-        const oy = Math.max(0, Math.abs(my) - rect.height / 2 - buttonLimit);
-        if (Math.hypot(ox, oy) < clearance) blocked = middle;
-        else safe = middle;
-      }
-      return { x: offset.x + (slot.x - offset.x) * safe, y: offset.y + (slot.y - offset.y) * safe };
+      const x = center.x + offset.x - capsule.x;
+      const y = center.y + offset.y - capsule.y;
+      const nearest = Math.max(-capsule.segment, Math.min(capsule.segment, x));
+      const distance = Math.hypot(x - nearest, y);
+      const clearance = capsule.radius + center.radius + 15;
+      if (distance >= clearance) return offset;
+      if (distance < .01) return { x: offset.x, y: offset.y + (index ? clearance : -clearance) };
+      const push = clearance / distance - 1;
+      return { x: offset.x + (x - nearest) * push, y: offset.y + y * push };
     });
+  }
+
+  function gatherStep(object, goal, elapsed, index) {
+    const seconds = Math.min(elapsed, 24) / 1000;
+    const force = index === 0 ? 70 : 84;
+    const drag = index === 0 ? 16 : 18;
+    object.vx += ((goal.x - object.x) * force - object.vx * drag) * seconds;
+    object.vy += ((goal.y - object.y) * force - object.vy * drag) * seconds;
+    return { x: object.x + object.vx * seconds, y: object.y + object.vy * seconds };
   }
 
   function preserveGap(centers, offsets) {
@@ -140,8 +160,8 @@
 
   function spring(object, goal, elapsed) {
     const seconds = Math.min(elapsed, 24) / 1000;
-    object.vx += ((goal.x - object.x) * 145 - object.vx * 17) * seconds;
-    object.vy += ((goal.y - object.y) * 145 - object.vy * 17) * seconds;
+    object.vx += ((goal.x - object.x) * object.stiffness - object.vx * object.damping) * seconds;
+    object.vy += ((goal.y - object.y) * object.stiffness - object.vy * object.damping) * seconds;
     const x = object.x + object.vx * seconds;
     const y = object.y + object.vy * seconds;
     if (Math.hypot(x - goal.x, y - goal.y) < .05 && Math.hypot(object.vx, object.vy) < .6) {
@@ -149,7 +169,8 @@
       object.vy = 0;
       return goal;
     }
-    const cap = Math.max(goal.limit ?? waterLimit, Math.hypot(object.x, object.y));
+    // A gathered drop can start outside the individual limit and ease back inside it.
+    const cap = Math.max(waterLimit, Math.hypot(object.x, object.y));
     const distance = Math.hypot(x, y);
     const ratio = distance > cap ? cap / distance : 1;
     return { x: x * ratio, y: y * ratio };
@@ -182,30 +203,42 @@
     const active = loader.hidden && hero.classList.contains("is-presented") && bounds.bottom > 0 && bounds.top < window.innerHeight;
     const inside = active && insideRect(pointer, bounds);
     const hit = cta.getBoundingClientRect();
+    const centerX = (hit.left + hit.right) / 2;
+    const centerY = (hit.top + hit.bottom) / 2;
+    const hoverPoint = inside && pointer.mouse ? pointer : null;
     const gathered = active && (Boolean(inside && pointer.mouse && insideRect(pointer, hit)) ||
       cta.matches(":focus-visible"));
     hero.classList.toggle("is-water-gathered", gathered);
-    Object.assign(button, follow(button, buttonGoal(inside && pointer.mouse ? pointer : null,
-      (hit.left + hit.right) / 2, (hit.top + hit.bottom) / 2), ease));
+    Object.assign(button, follow(button, buttonGoal(hoverPoint, centerX, centerY), ease));
     cta.style.setProperty("--cta-magnet-x", button.x + "px");
     cta.style.setProperty("--cta-magnet-y", button.y + "px");
+    const surfaceRect = surface.getBoundingClientRect();
+    const capsule = {
+      x: (surfaceRect.left + surfaceRect.right) / 2,
+      y: (surfaceRect.top + surfaceRect.bottom) / 2,
+      radius: surfaceRect.height / 2,
+      segment: Math.max(0, (surfaceRect.width - surfaceRect.height) / 2),
+    };
+    const blendGoal = gathered ? 1 : 0;
+    gatherBlend += (blendGoal - gatherBlend) * (1 - Math.exp(-elapsed / 145));
+    if (Math.abs(gatherBlend - blendGoal) < .002) gatherBlend = blendGoal;
+    hero.style.setProperty("--water-orbit-gain", 1 - gatherBlend);
     const centers = objects.map(object => {
       const rect = object.element.getBoundingClientRect();
       return { x: (rect.left + rect.right) / 2 - object.x, y: (rect.top + rect.bottom) / 2 - object.y, radius: object.radius * 1.08 };
     });
-    const goals = gathered ? gatherSlots(centers, hit) :
+    const goals = gathered ? gatherSlots(centers, capsule, time) :
       objects.map((object, index) => attraction(inside ? pointer : null, centers[index], object));
     const candidates = objects.map((object, index) => {
       const goal = goals[index];
       setAppearance(object, goal.deformation ?? 0, ease);
       if (!gathered) return spring(object, goal, elapsed);
-      object.vx = 0;
-      object.vy = 0;
-      return follow(object, goal, 1 - Math.exp(-elapsed / 180));
+      return gatherStep(object, goal, elapsed, index);
     });
-    const clear = gathered ? keepButtonClear(centers, candidates, goals, hit) : candidates;
+    const clear = gathered ? keepButtonClear(centers, candidates, capsule) : candidates;
     const collisionCenters = centers.map(center => ({ ...center, radius: center.radius * 1.045 }));
-    preserveGap(collisionCenters, clear).forEach(({ x, y }, index) => {
+    const offsets = preserveGap(collisionCenters, clear);
+    offsets.forEach(({ x, y }, index) => {
       const object = objects[index];
       if (x !== clear[index].x || y !== clear[index].y) {
         object.vx = 0;
@@ -214,19 +247,41 @@
       setOffset(object, x, y);
     });
 
-    if (gathered || button.x || button.y || objects.some((object, i) =>
+    const remainingGap = gathered ? Math.max(...offsets.map(({ x, y }, index) => {
+      const center = centers[index];
+      return Math.max(0, capsuleDistance(center.x + x - capsule.x, center.y + y - capsule.y, capsule)
+        - capsule.radius - center.radius - 24);
+    })) : 0;
+    if (gathered && !wasGathered) gatherDistance = Math.max(1, remainingGap);
+    const near = hoverPoint ? smoothStep(1 - Math.hypot(hoverPoint.x - centerX, hoverPoint.y - centerY) / buttonRange) * .34 : 0;
+    const lightGoal = gathered ? near + (1 - near) * smoothStep(1 - remainingGap / gatherDistance) : near;
+    light += (lightGoal - light) * (1 - Math.exp(-elapsed / 115));
+    if (Math.abs(light - lightGoal) < .002) light = lightGoal;
+    cta.style.setProperty("--cta-light", light);
+    wasGathered = gathered;
+
+    if (gathered || gatherBlend || light !== lightGoal || button.x || button.y || objects.some((object, i) =>
       object.x || object.y || object.vx || object.vy || object.deformation ||
       goals[i].x || goals[i].y || goals[i].deformation)) schedule();
     else previousTime = 0;
   }
 
   function schedule() {
-    if (!motion.matches && !frame && !hero.classList.contains("is-portal-active")) frame = requestAnimationFrame(tick);
+    if (!motion.matches && !frame && !hero.matches(".is-portal-active, .is-out-of-view")) frame = requestAnimationFrame(tick);
   }
 
   function point(event) {
     if (motion.matches || hero.classList.contains("is-portal-active")) return;
-    pointer = { x: event.clientX, y: event.clientY, mouse: event.pointerType === "mouse" };
+    const next = { x: event.clientX, y: event.clientY, mouse: event.pointerType === "mouse" };
+    if (!insideRect(next, hero.getBoundingClientRect())) {
+      pointer = undefined;
+      schedule();
+      return;
+    }
+    const previous = pointer?.mouse === next.mouse ? pointer : undefined;
+    const step = previous ? Math.hypot(next.x - previous.x, next.y - previous.y) : 0;
+    next.travel = Math.min(fullTravel, (previous?.travel ?? 0) + step);
+    pointer = next;
     schedule();
   }
 
@@ -257,6 +312,11 @@
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", measureRadii);
   new MutationObserver(schedule).observe(loader, { attributeFilter: ["hidden"] });
+  new IntersectionObserver(([entry]) => {
+    hero.classList.toggle("is-out-of-view", !entry.isIntersecting);
+    if (entry.isIntersecting) schedule();
+    else if (!hero.classList.contains("is-portal-active")) reset();
+  }).observe(hero);
   motion.addEventListener("change", () => {
     release();
     if (!motion.matches) return;
@@ -271,6 +331,11 @@
     frame = 0;
     previousTime = 0;
     hero.classList.remove("is-water-gathered");
+    hero.style.removeProperty("--water-orbit-gain");
+    cta.style.removeProperty("--cta-light");
+    light = 0;
+    gatherBlend = 0;
+    wasGathered = false;
     Object.assign(button, { x: 0, y: 0 });
     cta.style.removeProperty("--cta-magnet-x");
     cta.style.removeProperty("--cta-magnet-y");

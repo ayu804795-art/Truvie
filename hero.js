@@ -25,44 +25,359 @@ const px = value => `${value.toFixed(2)}px`;
 
 const concernButtons = [...question.querySelectorAll(".concern-choice")];
 const concernAnnouncement = question.querySelector(".concern-announcement");
-const concernNext = question.querySelector(".concern-next");
+const concernDescriptions = [...question.querySelectorAll(".concern-description")];
+const concernPicker = question.querySelector(".concern-picker");
+const concernFrame = question.querySelector(".concern-frame");
 const concernAction = question.querySelector(".concern-action");
-const narrowConcernLayout = window.matchMedia("(max-width: 767px)");
-let selectedConcern;
+const concernCTA = concernAction.querySelector(".concern-next");
+const ctaLight = concernAction.querySelector(".concern-connector-light > span");
+let ctaRequested = false;
+let ctaActivation = 0;
+let ctaEffect;
+const concernRows = concernButtons.map(button => button.parentElement);
+const concernHover = matchMedia("(any-hover: hover) and (any-pointer: fine)");
+const concernReach = 100;
+let concernPointer;
+let proximityRow = -1;
+let proximityFrame = 0;
+const concernLabels = [...concernFrame.querySelectorAll(".concern-step-labels")].map(step => [...step.children]);
+const concernLayers = [...concernFrame.querySelectorAll(".concern-frame-layer")];
+let concernLayerAnimations = [];
+const concernConnections = question.querySelector(".concern-connections");
+const stackedConcerns = window.matchMedia("(max-width: 767px)");
+const concernPaths = concernButtons.map(() => {
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("pathLength", "1");
+  concernConnections.append(path);
+  return path;
+});
+const concernBorderLights = concernRows.map(row => {
+  const namespace = "http://www.w3.org/2000/svg";
+  const light = document.createElementNS(namespace, "svg");
+  light.setAttribute("class", "concern-hover-light");
+  light.setAttribute("aria-hidden", "true");
+  light.setAttribute("focusable", "false");
+  // Each dash ends at the same point, giving the moving stroke a tapered tail.
+  for (const [length, opacity] of [[.17, .08], [.14, .11], [.11, .14], [.08, .17], [.05, .22], [.024, .36]]) {
+    const path = document.createElementNS(namespace, "path");
+    path.setAttribute("pathLength", "1");
+    path.style.setProperty("--light-length", length + "px");
+    path.style.setProperty("--light-gap", 1 - length + "px");
+    path.style.setProperty("--light-end", length - 1 + "px");
+    path.style.opacity = opacity;
+    light.append(path);
+  }
+  row.append(light);
+  return light;
+});
+const concernGrid = question.querySelector(".perspective-grid");
+const gridProximity = concernGrid.querySelector(".grid-proximity");
+const gridConnection = concernGrid.querySelector(".grid-connection-light");
+const gridFlows = [
+  { vertical: true, reverse: false, lane: .51, start: .02, length: 92, speed: 43, phase: -1 },
+  { vertical: false, reverse: true, lane: .36, start: .03, length: 74, speed: 34, phase: -3.2 },
+  { vertical: true, reverse: true, lane: .9, start: .4, length: 106, speed: 37, phase: -5.3 },
+].map((flow, index) => {
+  const element = document.createElement("span");
+  element.className = "grid-flow" + (flow.vertical ? " is-vertical" : "");
+  element.toggleAttribute("data-desktop", index > 1);
+  element.style.setProperty("--grid-trail", flow.length + "px");
+  element.style.setProperty("--grid-phase", flow.phase + "s");
+  concernGrid.append(element);
+  return { ...flow, element };
+});
+const gridPulses = [
+  { x: .38, y: .22, duration: 5.4, phase: -1.4 },
+  { x: .66, y: .56, duration: 7.2, phase: -4 },
+  { x: .86, y: .76, duration: 6.1, phase: -2.5 },
+].map((pulse, index) => {
+  const element = document.createElement("span");
+  element.className = "grid-pulse";
+  element.toggleAttribute("data-desktop", index > 1);
+  element.style.setProperty("--grid-duration", pulse.duration + "s");
+  element.style.setProperty("--grid-phase", pulse.phase + "s");
+  concernGrid.append(element);
+  return { ...pulse, element };
+});
+let gridVisible = false;
+let gridConnectionAnimation;
+let selectedConcern = -1;
 
-function placeConcernAction() {
-  const answer = narrowConcernLayout.matches && question.querySelector(".concern-answer:not([hidden])");
-  const target = answer ? answer.parentElement : concernAction;
-  if (concernNext.parentElement === target) return;
-
-  const focused = document.activeElement === concernNext;
-  target.append(concernNext);
-  if (focused) concernNext.focus({ preventScroll: true });
+function positionGridLights() {
+  const { width, height } = concernGrid.getBoundingClientRect();
+  // These origins and pitches match the two existing repeating gradients.
+  const line = (size, fraction, origin, pitch) => origin + pitch * Math.max(0,
+    Math.min(Math.floor((size - origin) / pitch), Math.round((size * fraction - origin) / pitch)));
+  for (const { vertical, reverse, lane, start, speed, element } of gridFlows) {
+    const size = vertical ? height : width;
+    const travel = Math.min(size, vertical ? 330 : 260);
+    const from = size * start + (reverse ? travel : 0);
+    const across = vertical ? line(width, lane, 86.5, 129) : line(height, lane, 25.5, 37);
+    element.style.left = (vertical ? across - .5 : from) + "px";
+    element.style.top = (vertical ? from : across - .5) + "px";
+    element.style.setProperty("--grid-travel-x", (vertical ? 0 : travel * (reverse ? -1 : 1)) + "px");
+    element.style.setProperty("--grid-travel-y", (vertical ? travel * (reverse ? -1 : 1) : 0) + "px");
+    element.style.setProperty("--grid-duration", Math.max(1, travel / speed) + "s");
+  }
+  for (const { x, y, element } of gridPulses) {
+    element.style.left = line(width, x, 86.5, 129) + "px";
+    element.style.top = line(height, y, 25.5, 37) + "px";
+  }
 }
 
-narrowConcernLayout.addEventListener("change", placeConcernAction);
+function syncConcernGrid() {
+  const running = gridVisible && !document.hidden && !reducedMotion.matches;
+  concernGrid.classList.toggle("is-grid-running", running);
+  if (!running) gridConnectionAnimation?.cancel();
+}
 
-concernButtons.forEach(button => {
-  const answer = document.getElementById(button.getAttribute("aria-controls"));
-  button.addEventListener("click", event => {
-    const opening = selectedConcern !== button;
-    selectedConcern?.setAttribute("aria-expanded", "false");
-    question.querySelector(".concern-answer:not([hidden])")?.setAttribute("hidden", "");
-    selectedConcern = opening ? button : undefined;
-    concernAnnouncement.textContent = "";
-    if (!opening) {
-      placeConcernAction();
-      return;
-    }
-
-    button.setAttribute("aria-expanded", "true");
-    answer.hidden = false;
-    concernAnnouncement.textContent = answer.textContent.trim();
-    placeConcernAction();
-    if (event.detail && narrowConcernLayout.matches) {
-      concernNext.scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
-    }
+function lightConcernConnection(path) {
+  gridConnectionAnimation?.cancel();
+  if (!path || !concernGrid.classList.contains("is-grid-running")) return;
+  const grid = concernGrid.getBoundingClientRect();
+  const origin = concernConnections.getBoundingClientRect();
+  const length = path.getTotalLength();
+  const halfPatch = gridConnection.offsetWidth / 2;
+  const positions = Array.from({ length: 9 }, (_, index) => {
+    const phase = index / 8;
+    const point = path.getPointAtLength(length * (1 - (1 - phase) ** 3));
+    const x = origin.left + point.x - grid.left;
+    // The original grid only occupies the right side; light its nearest visible edge.
+    const projected = Math.max(32, x);
+    return {
+      offset: phase * .58,
+      transform: `translate(${projected - halfPatch}px, ${origin.top + point.y - grid.top - halfPatch}px)`,
+      opacity: index === 0 ? 0 : x < 32 ? .55 : .82,
+    };
   });
+  positions.push({ ...positions.at(-1), offset: 1, opacity: 0 });
+  gridConnectionAnimation = gridConnection.animate(positions, {
+    delay: 100, duration: 950,
+  });
+}
+
+function cancelCTAEffect() {
+  ctaActivation += 1;
+  ctaEffect?.cancel();
+  ctaEffect = undefined;
+  concernAction.classList.remove("is-activating-corners");
+}
+
+async function activateCTA() {
+  if (!ctaRequested || concernAction.classList.contains("is-illuminated")) return;
+  cancelCTAEffect();
+  const activation = ctaActivation;
+  if (reducedMotion.matches || typeof concernFrame.getAnimations !== "function") {
+    concernAction.classList.add("is-illuminated");
+    return;
+  }
+
+  const explanation = concernFrame.getAnimations({ subtree: true });
+  const effects = gridConnectionAnimation ? [...explanation, gridConnectionAnimation] : explanation;
+  await Promise.allSettled(effects.map(animation => animation.finished));
+  if (activation !== ctaActivation) return;
+
+  const tail = ctaLight.offsetHeight;
+  const travel = ctaLight.parentElement.clientHeight;
+  ctaEffect = ctaLight.animate([
+    { transform: `translateY(${-tail}px)`, opacity: .72 },
+    { transform: `translateY(${travel - tail}px)`, opacity: 1 },
+  ], { duration: 450, easing: "linear" });
+  await ctaEffect.finished.catch(() => {});
+  if (activation !== ctaActivation) return;
+
+  concernAction.classList.add("is-illuminated", "is-activating-corners");
+  ctaEffect = concernCTA.animate([
+    { "--concern-corner-energy": 0 },
+    { "--concern-corner-energy": 1, offset: .32 },
+    { "--concern-corner-energy": 0 },
+  ], { duration: 620, easing: "ease-in-out" });
+  await ctaEffect.finished.catch(() => {});
+  if (activation === ctaActivation) cancelCTAEffect();
+}
+
+concernCTA.addEventListener("click", event => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  cancelCTAEffect();
+  if (ctaRequested) concernAction.classList.add("is-illuminated");
+});
+
+new ResizeObserver(positionGridLights).observe(concernGrid);
+new IntersectionObserver(([entry]) => {
+  gridVisible = entry.isIntersecting;
+  syncConcernGrid();
+}).observe(question);
+document.addEventListener("visibilitychange", syncConcernGrid);
+reducedMotion.addEventListener("change", syncConcernGrid);
+
+function updateConcernProximity() {
+  proximityFrame = 0;
+  const withinView = question.getBoundingClientRect();
+  const inView = withinView.bottom > 0 && withinView.top < window.innerHeight &&
+    !hero.classList.contains("is-portal-active");
+  const focused = document.activeElement?.matches(":focus-visible")
+    ? concernButtons.indexOf(document.activeElement) : -1;
+  const pointerInSection = concernPointer && concernPointer.x >= withinView.left &&
+    concernPointer.x <= withinView.right && concernPointer.y >= withinView.top && concernPointer.y <= withinView.bottom;
+  const distances = inView && pointerInSection ? concernButtons.map(button => {
+    const rect = button.getBoundingClientRect();
+    return Math.hypot(
+      Math.max(0, rect.left - concernPointer.x, concernPointer.x - rect.right),
+      Math.max(0, rect.top - concernPointer.y, concernPointer.y - rect.bottom),
+    );
+  }) : [];
+  const eligible = index => index >= 0 && index !== selectedConcern &&
+    !concernButtons[index].hasAttribute("data-hover-reset");
+  let next = -1;
+  let distance = concernReach;
+  if (inView && (distances[selectedConcern] !== 0 || eligible(focused))) {
+    for (const [index, value] of distances.entries()) {
+      if (eligible(index) && value < distance) {
+        next = index;
+        distance = value;
+      }
+    }
+    if (distance > 0 && eligible(focused)) {
+      next = focused;
+      distance = 0;
+    } else if (distance > 0 && next !== -1 && eligible(proximityRow) &&
+        distances[proximityRow] < Math.min(concernReach, distance + 8)) {
+      next = proximityRow;
+      distance = distances[next];
+    }
+  }
+
+  if (proximityRow !== next && proximityRow >= 0) {
+    const previous = concernRows[proximityRow];
+    previous.classList.remove("is-proximity-target");
+    previous.style.removeProperty("--concern-proximity");
+  }
+  proximityRow = next;
+  let gridStrength = 0;
+  if (next >= 0) {
+    const strength = (1 - distance / concernReach) ** 1.25;
+    concernRows[next].classList.add("is-proximity-target");
+    concernRows[next].style.setProperty("--concern-proximity", strength);
+    const card = concernButtons[next].getBoundingClientRect();
+    const grid = concernGrid.getBoundingClientRect();
+    const x = card.left + card.width / 2 - grid.left;
+    gridStrength = strength * (x >= 0 ? 1 : .45);
+    gridProximity.style.setProperty("--grid-focus-x", Math.max(32, x) + "px");
+    gridProximity.style.setProperty("--grid-focus-y", card.top + card.height / 2 - grid.top + "px");
+  }
+  gridProximity.classList.toggle("is-lit", next >= 0);
+  gridProximity.style.setProperty("--grid-proximity", gridStrength);
+  concernPicker.style.setProperty("--concern-frame-proximity", Math.max(0, 1 - distance / 55));
+  if (!inView) concernPointer = undefined;
+}
+
+function scheduleConcernProximity() {
+  if (!proximityFrame) proximityFrame = requestAnimationFrame(updateConcernProximity);
+}
+
+function clearConcernPointer() {
+  concernPointer = undefined;
+  scheduleConcernProximity();
+}
+
+question.addEventListener("pointermove", event => {
+  if (event.pointerType !== "mouse" || !concernHover.matches) return;
+  concernPointer = { x: event.clientX, y: event.clientY };
+  scheduleConcernProximity();
+}, { passive: true });
+question.addEventListener("pointerleave", clearConcernPointer);
+question.addEventListener("pointercancel", clearConcernPointer);
+question.addEventListener("focusin", scheduleConcernProximity);
+question.addEventListener("focusout", scheduleConcernProximity);
+window.addEventListener("blur", clearConcernPointer);
+function refreshConcernProximity() {
+  if (concernPointer || proximityRow >= 0) scheduleConcernProximity();
+}
+window.addEventListener("scroll", refreshConcernProximity, { passive: true });
+window.addEventListener("resize", refreshConcernProximity);
+concernHover.addEventListener("change", clearConcernPointer);
+
+function positionConcernPaths() {
+  const origin = concernPicker.getBoundingClientRect();
+  const frame = concernFrame.getBoundingClientRect();
+  const cards = concernButtons.map(button => button.getBoundingClientRect());
+  const stacked = stackedConcerns.matches;
+  const targetY = frame.top - origin.top;
+  const gutter = stacked ? cards[0].right - origin.left + 8 :
+    (cards[0].right + cards[1].left) / 2 - origin.left;
+
+  concernPaths.forEach((path, index) => {
+    const card = cards[index];
+    const inset = .75;
+    const outline = `M ${inset} ${inset} H ${card.width - inset} V ${card.height - inset} H ${inset} Z`;
+    for (const stroke of concernBorderLights[index].children) stroke.setAttribute("d", outline);
+    const onRight = !stacked && index % 2 === 1;
+    const startX = (onRight ? card.left : card.right) - origin.left;
+    const startY = card.bottom - origin.top - 9;
+    const trackX = gutter + (stacked ? 0 : onRight ? 3 : -3);
+    const radius = 4;
+    const direction = Math.sign(trackX - startX);
+    const approach = `M ${startX} ${startY} H ${trackX - direction * radius} Q ${trackX} ${startY} ${trackX} ${startY + radius}`;
+    const entryX = frame.right - origin.left - 20;
+    const turnY = targetY - 10;
+    const arrival = stacked
+      ? `V ${turnY - radius} Q ${trackX} ${turnY} ${trackX - radius} ${turnY} H ${entryX + radius} Q ${entryX} ${turnY} ${entryX} ${turnY + radius} V ${targetY}`
+      : `V ${targetY}`;
+    path.setAttribute("d", approach + arrival);
+  });
+}
+
+const concernResize = new ResizeObserver(() => {
+  positionConcernPaths();
+  refreshConcernProximity();
+});
+for (const element of [concernPicker, concernFrame, ...concernButtons]) concernResize.observe(element);
+stackedConcerns.addEventListener("change", positionConcernPaths);
+positionConcernPaths();
+
+concernButtons.forEach((button, index) => {
+  button.addEventListener("pointerleave", () => {
+    button.removeAttribute("data-hover-reset");
+    scheduleConcernProximity();
+  });
+  button.addEventListener("click", () => {
+    selectedConcern = selectedConcern === index ? -1 : index;
+    button.toggleAttribute("data-hover-reset", selectedConcern === -1);
+    scheduleConcernProximity();
+    for (const [item, choice] of concernButtons.entries()) {
+      choice.setAttribute("aria-pressed", String(item === selectedConcern));
+      concernPaths[item].classList.toggle("is-connected", item === selectedConcern);
+    }
+    lightConcernConnection(concernPaths[selectedConcern]);
+    const activeDetail = selectedConcern + 1;
+    for (const group of [concernDescriptions, ...concernLabels]) {
+      group.forEach((item, index) => {
+        if (index === activeDetail) item.removeAttribute("aria-hidden");
+        else item.setAttribute("aria-hidden", "true");
+      });
+    }
+    concernAnnouncement.textContent = [
+      concernDescriptions[activeDetail].textContent.trim(),
+      concernLabels.map(step => step[activeDetail].textContent).join(" → "),
+    ].join(" ");
+    concernLayerAnimations.forEach(animation => animation.cancel());
+    if (!reducedMotion.matches) {
+      concernLayerAnimations = concernLayers.map((layer, index) => layer.animate([
+        { transform: "translate(0, 0)" },
+        { transform: index === 0 ? "translate(-7px, -5px)" : "translate(7px, 5px)", offset: .55 },
+        { transform: "translate(0, 0)" },
+      ], { delay: 200, duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
+    }
+    if (selectedConcern !== -1) ctaRequested = true;
+    activateCTA();
+  });
+});
+
+reducedMotion.addEventListener("change", () => {
+  if (!reducedMotion.matches) return;
+  concernLayerAnimations.forEach(animation => animation.cancel());
+  cancelCTAEffect();
+  if (ctaRequested) concernAction.classList.add("is-illuminated");
 });
 
 if (!reducedMotion.matches) {
@@ -94,7 +409,7 @@ function navigateToSection(event) {
   section.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
 }
 
-[...headerLinks, concernNext].forEach(link => link.addEventListener("click", navigateToSection));
+headerLinks.forEach(link => link.addEventListener("click", navigateToSection));
 
 function updateCurrentHeaderLink() {
   const readingLine = Math.min(90, window.innerHeight / 2);
@@ -222,12 +537,12 @@ function hideCursorRing() {
 }
 
 function isLightCursorSurface(target, x, y) {
-  if (target.closest(".button, .concern-answer, .skip-link, .concern-next:is(:hover, :focus-visible, :active)")) return true;
+  if (target.closest(".button, .skip-link")) return true;
   if (target.closest(".site-header.is-compact .header-inner, .back-to-top")) return false;
   if (target.closest(".site-header")) {
     target = document.elementsFromPoint(x, y).find(element => !element.closest(".site-header")) ?? document.body;
   }
-  if (target.closest(".hero, .perspective, .site-footer")) return false;
+  if (target.closest(".hero, .perspective, .survey-analysis, .site-footer")) return false;
   if (!storyViewport.matches) return !target.closest(".promise");
   if (!target.closest(".promise")) return true;
 

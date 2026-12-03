@@ -8,13 +8,15 @@
   <link rel="preload" href="assets/hero-water-navy.webp" as="image">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=hero-magnet-6">
-  <link rel="stylesheet" href="skin-survey.css">
-  <link rel="stylesheet" href="hero-portal.css">
-  <script src="hero.js?v=2" defer></script>
-  <script src="hero-magnet.js?v=9" defer></script>
-  <script src="hero-portal.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=concern-cta-transfer-1">
+  <link rel="stylesheet" href="skin-survey.css?v=analysis-sheet-1">
+  <link rel="stylesheet" href="hero-portal.css?v=3">
+  <link rel="stylesheet" href="survey-transition.css?v=4">
+  <script src="hero.js?v=19" defer></script>
+  <script src="hero-magnet.js?v=13" defer></script>
+  <script src="hero-portal.js?v=9" defer></script>
   <script src="skin-survey.js" defer></script>
+  <script src="survey-transition.js?v=1" defer></script>
 </head>
 <body id="top">
   <div class="site-loader" hidden aria-hidden="true" lang="en">
@@ -87,96 +89,122 @@
       </div>
       <div class="story-sections">
         <section class="section perspective" id="brand-perspective" tabindex="-1" aria-labelledby="perspective-title">
+          <div class="perspective-grid" aria-hidden="true">
+            <span class="grid-proximity"></span>
+            <span class="grid-connection-light"></span>
+          </div>
           <div class="container question-layout">
             <div class="question-heading">
               <h2 id="perspective-title"><span>내 피부 고민,</span> <strong>어디서부터 풀어볼까요?</strong></h2>
             </div>
 
             <div class="concern-picker">
-              <p class="concern-prompt" id="concern-prompt">내 경험과 가까운 고민을 골라보세요.</p>
+              <p class="concern-prompt" id="concern-prompt">고민을 선택하면 그에 따른 분석 방식을 확인할 수 있어요.</p>
               <p class="concern-note">공개 소비자 의견을 바탕으로 재구성한 사례입니다.</p>
               <ol class="concern-list" aria-labelledby="concern-prompt">
                 <li>
-                  <button class="concern-choice" type="button" aria-expanded="false" aria-labelledby="concern-category-01 concern-label-01" aria-controls="concern-answer-01">
-                    <span class="concern-meta">
-                      <span class="concern-category" id="concern-category-01">내 피부에 맞는 기준</span>
-                      <span class="concern-toggle" aria-hidden="true"></span>
-                    </span>
-                    <span class="concern-face">
-                      <span id="concern-label-01">후기가 좋아서 써봤는데, 제 피부에는 잘 안 맞더라고요.</span>
-                    </span>
+                  <button class="concern-choice" type="button" aria-pressed="false" aria-controls="concern-details">
+                    <span class="concern-category"><span aria-hidden="true">01.</span> 피부 적합성</span>
+                    <span class="concern-face">후기가 좋아서 써봤는데, 제 피부에는 잘 안 맞더라고요.</span>
                   </button>
-                  <div class="concern-answer" id="concern-answer-01" hidden>
-                    <p>Truvie는 설문 답변을 바탕으로 내 피부에 맞는 제품 선택 기준을 정리해요.</p>
-                    <p>어떤 성분과 제형을 먼저 살펴볼지 알 수 있어요.</p>
-                  </div>
                 </li>
                 <li>
-                  <button class="concern-choice" type="button" aria-expanded="false" aria-labelledby="concern-category-02 concern-label-02" aria-controls="concern-answer-02">
-                    <span class="concern-meta">
-                      <span class="concern-category" id="concern-category-02">성분 이해</span>
-                      <span class="concern-toggle" aria-hidden="true"></span>
-                    </span>
-                    <span class="concern-face">
-                      <span id="concern-label-02">성분표를 봐도 어떤 성분이 제 피부에 필요한지 모르겠어요.</span>
-                    </span>
+                  <button class="concern-choice" type="button" aria-pressed="false" aria-controls="concern-details">
+                    <span class="concern-category"><span aria-hidden="true">02.</span> 성분 이해</span>
+                    <span class="concern-face">성분표를 봐도 어떤 성분이 제 피부에 필요한지 모르겠어요.</span>
                   </button>
-                  <div class="concern-answer" id="concern-answer-02" hidden>
-                    <p>내 피부에 보습이 우선이라면, 글리세린처럼 수분을 끌어당기는 성분부터 살펴봐요.</p>
-                    <p>Truvie가 그 성분을 눈여겨볼 이유를 쉽게 설명해요.</p>
-                  </div>
                 </li>
                 <li>
-                  <button class="concern-choice" type="button" aria-expanded="false" aria-labelledby="concern-category-03 concern-label-03" aria-controls="concern-answer-03">
-                    <span class="concern-meta">
-                      <span class="concern-category" id="concern-category-03">피부 타입</span>
-                      <span class="concern-toggle" aria-hidden="true"></span>
-                    </span>
-                    <span class="concern-face">
-                      <span id="concern-label-03">제 피부가 어떤 타입인지 정확하게 알고 싶어요.</span>
-                    </span>
+                  <button class="concern-choice" type="button" aria-pressed="false" aria-controls="concern-details">
+                    <span class="concern-category"><span aria-hidden="true">03.</span> 피부 특성</span>
+                    <span class="concern-face">제 피부가 어떤 타입인지 정확하게 알고 싶어요.</span>
                   </button>
-                  <div class="concern-answer" id="concern-answer-03" hidden>
-                    <p>Truvie는 수분·유분·민감도에 대한 설문 답변을 종합해 피부 타입을 분석해요.</p>
-                    <p>어떤 특징이 결과에 반영됐는지도 함께 확인할 수 있어요.</p>
-                  </div>
                 </li>
                 <li>
-                  <button class="concern-choice" type="button" aria-expanded="false" aria-labelledby="concern-category-04 concern-label-04" aria-controls="concern-answer-04">
-                    <span class="concern-meta">
-                      <span class="concern-category" id="concern-category-04">제품 후보 좁히기</span>
-                      <span class="concern-toggle" aria-hidden="true"></span>
-                    </span>
-                    <span class="concern-face">
-                      <span id="concern-label-04">비슷한 제품이 많아 고민돼요.</span>
-                    </span>
+                  <button class="concern-choice" type="button" aria-pressed="false" aria-controls="concern-details">
+                    <span class="concern-category"><span aria-hidden="true">04.</span> 제품 선택</span>
+                    <span class="concern-face">비슷한 화장품이 너무 많아서 어떤 제품을 골라야 할지 모르겠어요.</span>
                   </button>
-                  <div class="concern-answer" id="concern-answer-04" hidden>
-                    <p>분석 결과에 맞는 화장품 세 가지를 제안해요.</p>
-                    <p>제품마다 어떤 피부 고민을 고려해 골랐는지도 함께 볼 수 있어요.</p>
-                  </div>
                 </li>
               </ol>
+
+              <svg class="concern-connections" aria-hidden="true" focusable="false"></svg>
+              <div class="concern-frame">
+                <span class="concern-frame-layer" aria-hidden="true"></span>
+                <span class="concern-frame-layer" aria-hidden="true"></span>
+                <div class="concern-details" id="concern-details">
+                  <div class="concern-description">
+                    <h3>피부와 화장품을 연결하는 기준</h3>
+                    <p>화장품을 직접 제조하는 것이 아닌, 개인의 피부와 화장품을 분석하는 브랜드입니다. 피부 특성 파악부터 성분 분석, 제품 선별까지 개인에게 적합한 화장품과 그 선택의 근거를 제공합니다.</p>
+                  </div>
+                  <div class="concern-description" aria-hidden="true">
+                    <h3>제품의 평가보다 개인의 피부를 기준으로</h3>
+                    <p>높은 제품 평가가 모든 사람의 피부에 적합하다는 것을 의미하지는 않습니다. 개인별 피부 특성과 화장품 사용 경험을 성분 구성과 연결하여 제품의 적합성을 검토합니다.</p>
+                  </div>
+                  <div class="concern-description" aria-hidden="true">
+                    <h3>성분의 역할과 피부 특성의 연결</h3>
+                    <p>개별 성분의 특성과 제품 내 성분 구성을 분석합니다. 개인의 피부 특성 및 관리 목표를 바탕으로 고려할 성분과 그 역할, 선택의 근거를 설명합니다.</p>
+                  </div>
+                  <div class="concern-description" aria-hidden="true">
+                    <h3>획일적인 분류를 넘어 세분화된 피부 분석으로</h3>
+                    <p>건성과 지성이라는 단순한 분류에서 벗어나 다양한 피부 특성을 살펴봅니다. 피부 상태의 발생 부위, 빈도, 상황 등을 종합적으로 분석하여 개인별 관리 방향을 제시합니다.</p>
+                  </div>
+                  <div class="concern-description" aria-hidden="true">
+                    <h3>분석에 근거한 제품 선별</h3>
+                    <p>개인별 피부 분석 결과를 바탕으로 화장품의 성분 구성과 제품 특성을 비교합니다. 관리 목표, 사용감, 제외 조건 등을 고려하여 제품을 선별하고 구체적인 추천 근거를 제공합니다.</p>
+                  </div>
+                </div>
+                <ol class="concern-process" aria-label="분석 과정">
+                  <li>
+                    <div class="concern-step-labels">
+                      <span class="concern-step-label">피부 특성 분석</span>
+                      <span class="concern-step-label" aria-hidden="true">피부 특성 및 경험</span>
+                      <span class="concern-step-label" aria-hidden="true">피부 특성 및 목표</span>
+                      <span class="concern-step-label" aria-hidden="true">피부 경험</span>
+                      <span class="concern-step-label" aria-hidden="true">피부 분석 결과</span>
+                    </div>
+                    <span class="concern-process-arrow" aria-hidden="true">→</span>
+                  </li>
+                  <li>
+                    <div class="concern-step-labels">
+                      <span class="concern-step-label">성분 구성 분석</span>
+                      <span class="concern-step-label" aria-hidden="true">성분 구성</span>
+                      <span class="concern-step-label" aria-hidden="true">성분별 역할</span>
+                      <span class="concern-step-label" aria-hidden="true">세부 특성 분석</span>
+                      <span class="concern-step-label" aria-hidden="true">개인별 선택 조건</span>
+                    </div>
+                    <span class="concern-process-arrow" aria-hidden="true">→</span>
+                  </li>
+                  <li>
+                    <div class="concern-step-labels">
+                      <span class="concern-step-label">맞춤 제품 선별</span>
+                      <span class="concern-step-label" aria-hidden="true">적합성 검토</span>
+                      <span class="concern-step-label" aria-hidden="true">성분 선택 근거</span>
+                      <span class="concern-step-label" aria-hidden="true">개인별 관리 방향</span>
+                      <span class="concern-step-label" aria-hidden="true">제품 및 추천 근거</span>
+                    </div>
+                  </li>
+                </ol>
+              </div>
 
               <p class="concern-announcement" role="status" aria-atomic="true"></p>
 
               <div class="concern-action">
-                <a class="concern-next" href="#brand-experience">내 피부 분석하기 <span aria-hidden="true">↓</span></a>
+                <span class="concern-connector-light" aria-hidden="true"><span></span></span>
+                <a class="concern-next" href="#brand-experience">내 피부 분석하기</a>
               </div>
             </div>
           </div>
         </section>
 
-        <section class="section experience skin-survey" id="brand-experience" tabindex="-1" aria-labelledby="experience-title">
+        <section class="section experience skin-survey" id="brand-experience" tabindex="-1" aria-label="피부 분석">
           <div class="container">
-            <header class="survey-heading">
-              <h2 id="experience-title">내 피부를 이해하는 시간</h2>
-              <p>피부 경험과 제품 선호도를 살펴보고, 나에게 중요한 화장품 선택 기준을 정리해요.</p>
-              <p class="survey-draft">테스트용 설문 · 응답 요약을 확인할 수 있어요.</p>
-            </header>
             <div class="survey-frame">
-              <ol class="survey-steps" aria-label="설문 진행 단계"></ol>
               <div class="survey-body"></div>
+              <div class="survey-analysis">
+                <p id="survey-progress-label">설문 진행 단계</p>
+                <ol class="survey-steps" aria-labelledby="survey-progress-label"></ol>
+              </div>
             </div>
           </div>
         </section>

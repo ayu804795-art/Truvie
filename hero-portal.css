@@ -1,6 +1,10 @@
 .hero.is-portal-active .hero-water { visibility: hidden; }
 .hero.is-portal-active .hero-copy { opacity: var(--portal-copy-opacity, 1); }
-.hero.is-portal-active .hero-cta-surface { scale: var(--portal-button-scale, 1); }
+.hero.is-portal-active .hero-cta-surface {
+  scale: var(--portal-button-scale, 1);
+  background-color: var(--off-white);
+  transition: background-color 110ms ease;
+}
 
 .hero-portal {
   position: fixed;
@@ -21,12 +25,6 @@
   pointer-events: none;
 }
 
-.portal-spill {
-  position: absolute;
-  inset-inline: 0;
-  background: #091526 url("assets/hero-water-navy.webp") center / cover no-repeat;
-}
-
 .portal-fluid { width: 100%; height: 100%; }
 .portal-texture { position: absolute; transform-origin: center; }
 .portal-target { visibility: hidden; }
@@ -34,6 +32,7 @@
 .portal-target > .perspective {
   position: absolute;
   inset: 0 0 auto;
+  min-height: 100%;
   scroll-margin: 0;
 }
 

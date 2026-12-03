@@ -42,10 +42,6 @@
     layer.setAttribute("aria-hidden", "true");
     const textureGroup = document.createElement("div");
     textureGroup.className = "portal-textures";
-    const spill = document.createElement("div");
-    spill.className = "portal-spill";
-    spill.style.top = Math.max(0, hero.getBoundingClientRect().bottom) + "px";
-    spill.style.bottom = "0";
     const fluid = svg("svg", { class: "portal-fluid" });
     const defs = svg("defs", {});
     const clip = svg("clipPath", { id: "truvie-portal-silhouette", clipPathUnits: "userSpaceOnUse" });
@@ -66,7 +62,7 @@
     targetView.inert = true;
     const snapshot = target.cloneNode(true);
     snapshot.classList.remove("is-entering");
-    snapshot.classList.add("is-awaiting-entry");
+    snapshot.classList.add("is-awaiting-entry", "is-portal-entry");
     snapshot.style.removeProperty("--entry-offset");
     snapshot.removeAttribute("id");
     snapshot.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
@@ -87,7 +83,7 @@
       textureGroup.append(mask);
       return { drop, texture, mask };
     });
-    layer.append(spill, textureGroup, fluid, targetView, rim);
+    layer.append(textureGroup, fluid, targetView, rim);
     return { layer, textureGroup, circles, join, membrane, targetView, snapshot, rim, textures };
   }
 
@@ -95,18 +91,25 @@
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const d = Math.hypot(dx, dy);
-    if (d <= Math.abs(a.r - b.r) + 1 || d >= (a.r + b.r) * 1.09) return "";
+    const totalRadius = a.r + b.r;
+    if (d <= Math.abs(a.r - b.r) + .05 || d >= totalRadius) return "";
     const x = dx / d;
     const y = dy / d;
-    const angle = mix(.35, Math.PI / 2, smooth(1 - Math.min(1, d / ((a.r + b.r) * 1.09))));
+    const separation = d / totalRadius;
+    const angle = Math.min(Math.PI / 2, Math.acos(separation) + .16 * Math.sin(Math.PI * separation));
+    const neck = Math.sin(angle);
+    const shoulder = Math.cos(angle);
     const point = (body, sign, side) => [
-      body.x + x * body.r * Math.cos(angle) * sign - y * body.r * Math.sin(angle) * side,
-      body.y + y * body.r * Math.cos(angle) * sign + x * body.r * Math.sin(angle) * side,
+      body.x + x * body.r * shoulder * sign - y * body.r * neck * side,
+      body.y + y * body.r * shoulder * sign + x * body.r * neck * side,
     ];
     const [p, q, r, s] = [point(a, 1, -1), point(b, -1, -1), point(b, -1, 1), point(a, 1, 1)];
-    const handle = Math.min(d * .34, Math.min(a.r, b.r) * .7);
-    const control = (pnt, direction, inward) => [pnt[0] + x * handle * direction - y * handle * .52 * inward,
-      pnt[1] + y * handle * direction + x * handle * .52 * inward];
+    const handle = Math.min(d * .28, Math.min(a.r, b.r) * neck * .72);
+    // Attach the neck tangentially to both circles so contact has no visible corner.
+    const control = (pnt, forward, inward) => [
+      pnt[0] + handle * (x * neck * forward - y * shoulder * inward),
+      pnt[1] + handle * (y * neck * forward + x * shoulder * inward),
+    ];
     return "M " + p.join(" ") + " C " + control(p, 1, 1).join(" ") + " " + control(q, -1, 1).join(" ") + " " + q.join(" ") +
       " A " + b.r + " " + b.r + " 0 1 1 " + r.join(" ") +
       " C " + control(r, -1, -1).join(" ") + " " + control(s, 1, -1).join(" ") + " " + s.join(" ") +
@@ -120,16 +123,21 @@
   }
 
   function land(entryElapsed = 0) {
-    if (motion.matches) {
-      target.classList.remove("is-awaiting-entry", "is-entering");
-      target.style.removeProperty("--entry-offset");
-    } else {
+    if (motion.matches) target.classList.remove("is-awaiting-entry", "is-entering", "is-portal-entry");
+    else {
+      target.classList.add("is-portal-entry");
       startEntry(target, entryElapsed);
     }
     if (location.hash !== link.hash) history.pushState(null, "", link.hash);
     window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY, behavior: "instant" });
     target.focus({ preventScroll: true });
   }
+
+  link.addEventListener("keydown", event => {
+    if (event.key !== " ") return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
 
   link.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -139,6 +147,7 @@
       land();
       return;
     }
+    const buttonScale = Number.parseFloat(getComputedStyle(link.querySelector(".hero-cta-surface")).scale) || 1;
     running = true;
     const initialScroll = window.scrollY;
     let portal;
@@ -169,7 +178,7 @@
       document.body.append(layer);
       hero.classList.add("is-portal-active");
       target.classList.remove("is-entering");
-      target.classList.add("is-awaiting-entry");
+      target.classList.add("is-awaiting-entry", "is-portal-entry");
       window.addEventListener("wheel", cancel, held);
       window.addEventListener("touchmove", cancel, held);
       window.addEventListener("click", cancel, held);
@@ -195,9 +204,12 @@
         const cy = height / 2;
         const baseRadius = Math.max(84, Math.min(176, Math.min(width, height) * .22));
         const press = range(elapsed, 0, 150);
-        hero.style.setProperty("--portal-button-scale", 1 - Math.sin(press * Math.PI) * .045);
-        const approach = smooth(range(elapsed, 150, 500));
-        const merge = smooth(range(elapsed, 500, revealStart));
+        const scale = press < .5
+          ? mix(buttonScale, .97, smooth(press * 2))
+          : mix(.97, 1, smooth(press * 2 - 1));
+        hero.style.setProperty("--portal-button-scale", scale);
+        const approach = smooth(range(elapsed, 150, 515));
+        const merge = smooth(range(elapsed, 455, revealStart));
         const opening = smooth(range(elapsed, revealStart, 1300));
         const hint = tapped ? .045 * smooth(press) * (1 - approach) : 0;
         const surfaceRadius = baseRadius * 1.08;
@@ -221,21 +233,21 @@
           circles[i].setAttribute("r", silhouette);
           return { x, y, r: silhouette };
         });
-        if (elapsed >= 500) {
+        if (elapsed >= 455) {
           textureGroup.style.clipPath = "url(#truvie-portal-silhouette)";
           const silhouette = bridge(...positions);
           join.setAttribute("d", silhouette);
           if (silhouette) circles.forEach(circle => circle.setAttribute("r", 0));
-          const opacity = 1 - smooth(range(merge, .04, .48)) * (1 - smooth(range(merge, .71, .97))) * .9;
+          const blend = smooth(range(merge, .06, .82));
           textures.forEach(({ mask }, index) => {
             const other = positions[1 - index];
+            const opacity = index === 0 ? 1 : 1 - blend * .8;
             mask.style.maskImage = "radial-gradient(circle " + other.r + "px at " + other.x + "px " + other.y +
-              "px, rgba(0,0,0," + opacity + ") 87%, #000 100%)";
+              "px, rgba(0,0,0," + opacity + ") 72%, #000 100%)";
           });
-          membrane.setAttribute("opacity", smooth(range(elapsed, 500, 710)) * (1 - opening));
+          membrane.setAttribute("opacity", smooth(range(elapsed, 465, 710)) * (1 - opening));
         }
         if (elapsed >= revealStart) {
-          if (snapshot.classList.contains("is-awaiting-entry")) startEntry(snapshot, elapsed - revealStart);
           const cover = Math.hypot(cx, cy) + 26;
           const radius = mix(surfaceRadius, cover, opening);
           const clipPath = "circle(" + radius + "px at " + cx + "px " + cy + "px)";
@@ -250,7 +262,8 @@
         }
         if (elapsed >= 1300 && !landed) {
           landed = true;
-          land(elapsed - revealStart);
+          startEntry(snapshot, elapsed - 1300);
+          land(elapsed - 1300);
           snapshot.style.top = target.getBoundingClientRect().top + "px";
         }
       }
