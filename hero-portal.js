@@ -21,14 +21,15 @@
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
     const matrix = new DOMMatrixReadOnly(style.transform);
+    const fit = Number(style.getPropertyValue("--water-fit-scale")) || 1;
     const parentFilter = getComputedStyle(element.parentElement).filter;
     return {
       x: (rect.left + rect.right) / 2,
       y: (rect.top + rect.bottom) / 2,
-      radius: element.offsetWidth / 2,
+      radius: element.offsetWidth / 2 * fit,
       angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI,
-      scaleX: Math.hypot(matrix.a, matrix.b),
-      scaleY: Math.hypot(matrix.c, matrix.d),
+      scaleX: Math.hypot(matrix.a, matrix.b) / fit,
+      scaleY: Math.hypot(matrix.c, matrix.d) / fit,
       opacity: Number(style.opacity),
       image: style.backgroundImage,
       size: style.backgroundSize,
@@ -47,7 +48,8 @@
     const clip = svg("clipPath", { id: "truvie-portal-silhouette", clipPathUnits: "userSpaceOnUse" });
     const circles = [svg("circle", {}), svg("circle", {})];
     const join = svg("path", {});
-    clip.append(...circles, join);
+    const expansion = svg("circle", { r: 0 });
+    clip.append(...circles, join, expansion);
     const gradient = svg("linearGradient", { id: "truvie-portal-light", x1: "15%", y1: "0%", x2: "80%", y2: "100%" });
     gradient.append(svg("stop", { offset: 0, "stop-color": "#c4e5f4", "stop-opacity": .22 }),
       svg("stop", { offset: .55, "stop-color": "#416480", "stop-opacity": .07 }),
@@ -59,6 +61,7 @@
 
     const targetView = document.createElement("div");
     targetView.className = "portal-target";
+    targetView.style.clipPath = "url(#truvie-portal-silhouette)";
     targetView.inert = true;
     const snapshot = target.cloneNode(true);
     snapshot.classList.remove("is-entering");
@@ -83,8 +86,8 @@
       textureGroup.append(mask);
       return { drop, texture, mask };
     });
-    layer.append(textureGroup, fluid, targetView, rim);
-    return { layer, textureGroup, circles, join, membrane, targetView, snapshot, rim, textures };
+    layer.append(targetView, textureGroup, fluid, rim);
+    return { layer, textureGroup, circles, join, expansion, membrane, targetView, snapshot, rim, textures };
   }
 
   function bridge(a, b) {
@@ -143,7 +146,12 @@
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (running) return;
+    target.classList.remove("is-entering");
+    target.classList.add("is-awaiting-entry", "is-portal-entry");
+    target.style.removeProperty("--entry-offset");
+    target.dispatchEvent(new Event("truvie:portal-entry"));
     if (motion.matches || !CSS.supports("clip-path", "circle(50px at 50% 50%)") || water.length !== 2) {
+      target.getBoundingClientRect();
       land();
       return;
     }
@@ -166,7 +174,6 @@
         portal?.layer.remove();
         hero.dispatchEvent(new Event("truvie:portal-end"));
         hero.classList.remove("is-portal-active");
-        hero.style.removeProperty("--portal-copy-opacity");
         hero.style.removeProperty("--portal-button-scale");
         running = false;
       }
@@ -174,11 +181,9 @@
 
     try {
       portal = buildPortal();
-      const { layer, textures, textureGroup, circles, join, membrane, targetView, snapshot, rim } = portal;
+      const { layer, textures, textureGroup, circles, join, expansion, membrane, targetView, snapshot, rim } = portal;
       document.body.append(layer);
       hero.classList.add("is-portal-active");
-      target.classList.remove("is-entering");
-      target.classList.add("is-awaiting-entry", "is-portal-entry");
       window.addEventListener("wheel", cancel, held);
       window.addEventListener("touchmove", cancel, held);
       window.addEventListener("click", cancel, held);
@@ -194,14 +199,17 @@
       const [a, b] = textures.map(entry => entry.drop);
       const direction = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const axis = { x: (b.x - a.x) / direction, y: (b.y - a.y) / direction };
+      const contactRatio = a.radius / (a.radius + b.radius);
+      const cx = mix(a.x, b.x, contactRatio);
+      const cy = mix(a.y, b.y, contactRatio);
       const tapped = event.pointerType === "touch" || window.matchMedia("(hover: none)").matches;
       const started = performance.now();
       const revealStart = 750;
+      let contact;
+      let contactTime;
 
       function paint(elapsed) {
         const { width, height } = layer.getBoundingClientRect();
-        const cx = width / 2;
-        const cy = height / 2;
         const baseRadius = Math.max(84, Math.min(176, Math.min(width, height) * .22));
         const press = range(elapsed, 0, 150);
         const scale = press < .5
@@ -210,11 +218,9 @@
         hero.style.setProperty("--portal-button-scale", scale);
         const approach = smooth(range(elapsed, 150, 515));
         const merge = smooth(range(elapsed, 455, revealStart));
-        const opening = smooth(range(elapsed, revealStart, 1300));
         const hint = tapped ? .045 * smooth(press) * (1 - approach) : 0;
         const surfaceRadius = baseRadius * 1.08;
         const spread = (surfaceRadius + 5) * (1 - merge);
-        hero.style.setProperty("--portal-copy-opacity", 1 - smooth(range(elapsed, 150, 490)));
         layer.dataset.phase = elapsed < revealStart ? "merge" : elapsed < 1300 ? "reveal" : "complete";
         const positions = textures.map(({ drop, texture }, i) => {
           const side = i === 0 ? -1 : 1;
@@ -226,7 +232,6 @@
           texture.style.top = y - r + "px";
           texture.style.transform = "rotate(" + mix(drop.angle, 0, merge) + "deg) scale(" +
             mix(drop.scaleX, 1, approach) + "," + mix(drop.scaleY, 1, approach) + ")";
-          texture.style.opacity = mix(drop.opacity, i === 0 ? .72 : .29, merge) * (1 - smooth(range(elapsed, 770, 1070)));
           const silhouette = r * 1.08;
           circles[i].setAttribute("cx", x);
           circles[i].setAttribute("cy", y);
@@ -238,6 +243,14 @@
           const silhouette = bridge(...positions);
           join.setAttribute("d", silhouette);
           if (silhouette) circles.forEach(circle => circle.setAttribute("r", 0));
+          if (!contact && silhouette) {
+            const [first, second] = positions;
+            const distance = Math.hypot(second.x - first.x, second.y - first.y);
+            // The initial opening is anchored at the join between the two outlines.
+            const ratio = range(distance ** 2 + first.r ** 2 - second.r ** 2, 0, 2 * distance ** 2);
+            contact = { x: mix(first.x, second.x, ratio), y: mix(first.y, second.y, ratio) };
+            contactTime = elapsed;
+          }
           const blend = smooth(range(merge, .06, .82));
           textures.forEach(({ mask }, index) => {
             const other = positions[1 - index];
@@ -245,20 +258,37 @@
             mask.style.maskImage = "radial-gradient(circle " + other.r + "px at " + other.x + "px " + other.y +
               "px, rgba(0,0,0," + opacity + ") 72%, #000 100%)";
           });
-          membrane.setAttribute("opacity", smooth(range(elapsed, 465, 710)) * (1 - opening));
         }
-        if (elapsed >= revealStart) {
-          const cover = Math.hypot(cx, cy) + 26;
-          const radius = mix(surfaceRadius, cover, opening);
-          const clipPath = "circle(" + radius + "px at " + cx + "px " + cy + "px)";
+        if (!contact && elapsed >= revealStart) {
+          contact = { x: cx, y: cy };
+          contactTime = elapsed;
+        }
+        const reveal = contact ? smooth(range(elapsed, contactTime, Math.max(contactTime + 100, revealStart + 55))) : 0;
+        const reflection = contact ? 1 - smooth(range(elapsed, contactTime, Math.max(contactTime + 100, 1080))) : 1;
+        textures.forEach(({ drop, texture }, index) => {
+          texture.style.opacity = mix(drop.opacity, index === 0 ? .72 : .29, merge) * reflection;
+        });
+        membrane.setAttribute("opacity", smooth(range(elapsed, 465, 710)) * reflection);
+        if (contact) {
           targetView.classList.add("is-open");
-          targetView.style.clipPath = clipPath;
-          targetView.style.opacity = smooth(range(elapsed, revealStart, 910));
-          rim.hidden = false;
-          rim.style.width = rim.style.height = radius * 2 + "px";
-          rim.style.left = cx - radius + "px";
-          rim.style.top = cy - radius + "px";
-          rim.style.opacity = smooth(range(elapsed, revealStart, 900)) * (1 - smooth(range(elapsed, 1160, 1300)));
+          targetView.style.opacity = elapsed >= 1300 ? 1 : reveal;
+          const expansionStart = Math.min(1200, Math.max(contactTime, 700));
+          const opening = smooth(range(elapsed, expansionStart, 1300));
+          const cover = Math.hypot(Math.max(contact.x, width - contact.x),
+            Math.max(contact.y, height - contact.y)) + 26;
+          const radius = mix(surfaceRadius * .62, cover, opening);
+          expansion.setAttribute("cx", contact.x);
+          expansion.setAttribute("cy", contact.y);
+          expansion.setAttribute("r", radius);
+          const fluidEdge = Math.max(...positions.map(drop => Math.hypot(drop.x - contact.x, drop.y - contact.y) + drop.r));
+          const edgeLight = smooth(range(radius - fluidEdge, 0, 90)) * (1 - smooth(range(elapsed, 960, 1270)));
+          rim.hidden = !edgeLight;
+          if (edgeLight) {
+            rim.style.width = rim.style.height = radius * 2 + "px";
+            rim.style.left = contact.x - radius + "px";
+            rim.style.top = contact.y - radius + "px";
+            rim.style.opacity = edgeLight;
+          }
         }
         if (elapsed >= 1300 && !landed) {
           landed = true;

@@ -18,11 +18,11 @@
 }
 
 .skin-survey.is-opening-survey {
-  background-color: color-mix(in srgb, #182d40, #dce5eb var(--survey-background, 0%));
+  background-color: color-mix(in srgb, #182d40, var(--survey-section-surface) var(--survey-background, 0%));
 }
 
-.skin-survey.is-opening-survey .survey-frame { visibility: hidden; }
-.skin-survey.is-survey-arrived .survey-frame { visibility: visible; }
+.skin-survey.is-opening-survey .survey-stack { visibility: hidden; }
+.skin-survey.is-survey-arrived .survey-stack { visibility: visible; }
 
 .skin-survey.is-opening-survey :is(.survey-body, .survey-analysis > *) {
   opacity: var(--survey-reveal, 0);

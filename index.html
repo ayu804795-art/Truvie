@@ -8,15 +8,16 @@
   <link rel="preload" href="assets/hero-water-navy.webp" as="image">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=concern-cta-transfer-1">
-  <link rel="stylesheet" href="skin-survey.css?v=analysis-sheet-1">
-  <link rel="stylesheet" href="hero-portal.css?v=3">
-  <link rel="stylesheet" href="survey-transition.css?v=4">
-  <script src="hero.js?v=19" defer></script>
-  <script src="hero-magnet.js?v=13" defer></script>
-  <script src="hero-portal.js?v=9" defer></script>
-  <script src="skin-survey.js" defer></script>
-  <script src="survey-transition.js?v=1" defer></script>
+  <link rel="stylesheet" href="styles.css?v=concern-framework-19">
+  <link rel="stylesheet" href="skin-survey.css?v=optical-7">
+  <link rel="stylesheet" href="hero-portal.css?v=8">
+  <link rel="stylesheet" href="survey-transition.css?v=5">
+  <script src="concern-analysis.js?v=3" defer></script>
+  <script src="hero.js?v=24" defer></script>
+  <script src="hero-magnet.js?v=18" defer></script>
+  <script src="hero-portal.js?v=13" defer></script>
+  <script src="skin-survey.js?v=11" defer></script>
+  <script src="survey-transition.js?v=2" defer></script>
 </head>
 <body id="top">
   <div class="site-loader" hidden aria-hidden="true" lang="en">
@@ -123,7 +124,7 @@
                 <li>
                   <button class="concern-choice" type="button" aria-pressed="false" aria-controls="concern-details">
                     <span class="concern-category"><span aria-hidden="true">04.</span> 제품 선택</span>
-                    <span class="concern-face">비슷한 화장품이 너무 많아서 어떤 제품을 골라야 할지 모르겠어요.</span>
+                    <span class="concern-face">비슷한 화장품 중 어떤 제품을 골라야 할지 모르겠어요.</span>
                   </button>
                 </li>
               </ol>
@@ -135,7 +136,7 @@
                 <div class="concern-details" id="concern-details">
                   <div class="concern-description">
                     <h3>피부와 화장품을 연결하는 기준</h3>
-                    <p>화장품을 직접 제조하는 것이 아닌, 개인의 피부와 화장품을 분석하는 브랜드입니다. 피부 특성 파악부터 성분 분석, 제품 선별까지 개인에게 적합한 화장품과 그 선택의 근거를 제공합니다.</p>
+                    <p>피부 특성과 화장품 성분을 비교해 나에게 맞는 제품을 고를 수 있도록 돕습니다. Truvie는 개인별 적합성을 검토하고, 제품을 선별한 근거를 설명합니다.</p>
                   </div>
                   <div class="concern-description" aria-hidden="true">
                     <h3>제품의 평가보다 개인의 피부를 기준으로</h3>
@@ -154,37 +155,16 @@
                     <p>개인별 피부 분석 결과를 바탕으로 화장품의 성분 구성과 제품 특성을 비교합니다. 관리 목표, 사용감, 제외 조건 등을 고려하여 제품을 선별하고 구체적인 추천 근거를 제공합니다.</p>
                   </div>
                 </div>
-                <ol class="concern-process" aria-label="분석 과정">
-                  <li>
-                    <div class="concern-step-labels">
-                      <span class="concern-step-label">피부 특성 분석</span>
-                      <span class="concern-step-label" aria-hidden="true">피부 특성 및 경험</span>
-                      <span class="concern-step-label" aria-hidden="true">피부 특성 및 목표</span>
-                      <span class="concern-step-label" aria-hidden="true">피부 경험</span>
-                      <span class="concern-step-label" aria-hidden="true">피부 분석 결과</span>
-                    </div>
-                    <span class="concern-process-arrow" aria-hidden="true">→</span>
-                  </li>
-                  <li>
-                    <div class="concern-step-labels">
-                      <span class="concern-step-label">성분 구성 분석</span>
-                      <span class="concern-step-label" aria-hidden="true">성분 구성</span>
-                      <span class="concern-step-label" aria-hidden="true">성분별 역할</span>
-                      <span class="concern-step-label" aria-hidden="true">세부 특성 분석</span>
-                      <span class="concern-step-label" aria-hidden="true">개인별 선택 조건</span>
-                    </div>
-                    <span class="concern-process-arrow" aria-hidden="true">→</span>
-                  </li>
-                  <li>
-                    <div class="concern-step-labels">
-                      <span class="concern-step-label">맞춤 제품 선별</span>
-                      <span class="concern-step-label" aria-hidden="true">적합성 검토</span>
-                      <span class="concern-step-label" aria-hidden="true">성분 선택 근거</span>
-                      <span class="concern-step-label" aria-hidden="true">개인별 관리 방향</span>
-                      <span class="concern-step-label" aria-hidden="true">제품 및 추천 근거</span>
-                    </div>
-                  </li>
-                </ol>
+                <div class="concern-process" role="img">
+                  <svg viewBox="0 0 100 130.9" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <mask id="concern-analysis-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="130.9">
+                        <rect width="100" height="130.9" fill="white" />
+                      </mask>
+                    </defs>
+                    <g mask="url(#concern-analysis-mask)"></g>
+                  </svg>
+                </div>
               </div>
 
               <p class="concern-announcement" role="status" aria-atomic="true"></p>
@@ -199,12 +179,35 @@
 
         <section class="section experience skin-survey" id="brand-experience" tabindex="-1" aria-label="피부 분석">
           <div class="container">
-            <div class="survey-frame">
-              <div class="survey-body"></div>
-              <div class="survey-analysis">
-                <p id="survey-progress-label">설문 진행 단계</p>
-                <ol class="survey-steps" aria-labelledby="survey-progress-label"></ol>
+            <div class="survey-shell">
+              <div class="survey-stack">
+                <div class="survey-frame">
+                  <div class="survey-body"></div>
+                  <div class="survey-analysis">
+                    <div class="survey-analysis-content">
+                      <div class="survey-analysis-header">
+                        <div class="survey-analysis-meta">
+                          <span lang="en">CURRENT ANALYSIS</span>
+                          <span class="survey-progress-position" aria-hidden="true"></span>
+                        </div>
+                        <h4 class="survey-analysis-stage"></h4>
+                        <ol class="survey-progress-bar" aria-label="전체 분석 단계"></ol>
+                      </div>
+                      <section class="survey-response" aria-labelledby="survey-response-label" hidden>
+                        <h4 id="survey-response-label"></h4>
+                        <div class="survey-response-content" aria-live="polite"></div>
+                      </section>
+                    </div>
+                  </div>
+                </div>
               </div>
+              <a class="survey-recommendation" href="#brand-promise" aria-labelledby="survey-recommendation-title" hidden>
+                <span class="survey-recommendation-face">
+                  <span class="survey-recommendation-kicker" lang="en">PERSONALIZED SELECTION</span>
+                  <span id="survey-recommendation-title">나를 위한 맞춤 추천</span>
+                  <span class="survey-recommendation-arrow" aria-hidden="true"></span>
+                </span>
+              </a>
             </div>
           </div>
         </section>

@@ -104,7 +104,6 @@
       shell.style.top = px(mix(initial.top, end.top + actualScroll - destination, movement));
       shell.style.width = px(mix(initial.width, end.width, movement));
       shell.style.height = px(mix(initial.height, end.height, movement));
-      shell.style.borderRadius = px(mix(0, 12, formation));
       shell.style.setProperty("--survey-morph-fill", initialFill);
       shell.style.setProperty("--survey-analysis-size", size * 100 + "%");
       shell.style.setProperty("--survey-corners", `calc(${startingCorner} * ${1 - edgeFill} + ${50.25 * edgeFill}%)`);

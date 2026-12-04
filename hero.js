@@ -31,18 +31,21 @@ const concernFrame = question.querySelector(".concern-frame");
 const concernAction = question.querySelector(".concern-action");
 const concernCTA = concernAction.querySelector(".concern-next");
 const ctaLight = concernAction.querySelector(".concern-connector-light > span");
-let ctaRequested = false;
-let ctaActivation = 0;
+let concernSelection = 0;
 let ctaEffect;
+let ctaApproachPulse;
+let ctaWithinReach;
+let ctaMouseInput = false;
 const concernRows = concernButtons.map(button => button.parentElement);
 const concernHover = matchMedia("(any-hover: hover) and (any-pointer: fine)");
+const desktopConcernMotion = matchMedia("(min-width: 1024px) and (pointer: fine)");
 const concernReach = 100;
 let concernPointer;
 let proximityRow = -1;
 let proximityFrame = 0;
-const concernLabels = [...concernFrame.querySelectorAll(".concern-step-labels")].map(step => [...step.children]);
 const concernLayers = [...concernFrame.querySelectorAll(".concern-frame-layer")];
 let concernLayerAnimations = [];
+let concernFrameGlow;
 const concernConnections = question.querySelector(".concern-connections");
 const stackedConcerns = window.matchMedia("(max-width: 767px)");
 const concernPaths = concernButtons.map(() => {
@@ -157,49 +160,112 @@ function lightConcernConnection(path) {
 }
 
 function cancelCTAEffect() {
-  ctaActivation += 1;
   ctaEffect?.cancel();
   ctaEffect = undefined;
   concernAction.classList.remove("is-activating-corners");
 }
 
-async function activateCTA() {
-  if (!ctaRequested || concernAction.classList.contains("is-illuminated")) return;
-  cancelCTAEffect();
-  const activation = ctaActivation;
-  if (reducedMotion.matches || typeof concernFrame.getAnimations !== "function") {
-    concernAction.classList.add("is-illuminated");
+function resetCTAProximity() {
+  ctaApproachPulse?.cancel();
+  ctaApproachPulse = undefined;
+  ctaWithinReach = undefined;
+  concernCTA.style.removeProperty("--cta-pointer-glow");
+  concernCTA.classList.remove("is-cta-near", "is-cta-hovered");
+}
+
+function updateCTAProximity(inView, pointerInSection) {
+  if (!inView || !concernAction.classList.contains("is-proximity-ready") ||
+      question.classList.contains("is-opening-survey") || document.hidden) {
+    if (ctaWithinReach !== undefined) resetCTAProximity();
     return;
   }
 
-  const explanation = concernFrame.getAnimations({ subtree: true });
-  const effects = gridConnectionAnimation ? [...explanation, gridConnectionAnimation] : explanation;
-  await Promise.allSettled(effects.map(animation => animation.finished));
-  if (activation !== ctaActivation) return;
+  let distance = Infinity;
+  if (ctaMouseInput && pointerInSection && concernHover.matches) {
+    const rect = concernCTA.getBoundingClientRect();
+    if (rect.bottom > 0 && rect.top < window.innerHeight) {
+      distance = Math.hypot(
+        Math.max(0, rect.left - concernPointer.x, concernPointer.x - rect.right),
+        Math.max(0, rect.top - concernPointer.y, concernPointer.y - rect.bottom),
+      );
+    }
+  }
 
-  const tail = ctaLight.offsetHeight;
-  const travel = ctaLight.parentElement.clientHeight;
-  ctaEffect = ctaLight.animate([
-    { transform: `translateY(${-tail}px)`, opacity: .72 },
-    { transform: `translateY(${travel - tail}px)`, opacity: 1 },
-  ], { duration: 450, easing: "linear" });
-  await ctaEffect.finished.catch(() => {});
-  if (activation !== ctaActivation) return;
+  const near = distance < concernReach;
+  const hovering = distance === 0 && concernCTA.matches(":hover");
+  const strength = hovering ? 1 : .72 * Math.pow(Math.max(0, 1 - distance / concernReach), 1.25);
+  concernCTA.style.setProperty("--cta-pointer-glow", strength);
+  concernCTA.classList.toggle("is-cta-near", near);
+  concernCTA.classList.toggle("is-cta-hovered", hovering);
 
-  concernAction.classList.add("is-illuminated", "is-activating-corners");
+  if (near) {
+    if (ctaWithinReach === false && !reducedMotion.matches) {
+      ctaApproachPulse = concernCTA.animate([
+        { "--cta-approach-pulse": 0 },
+        { "--cta-approach-pulse": 1, offset: .3 },
+        { "--cta-approach-pulse": 0 },
+      ], { duration: 600, easing: "ease-in-out" });
+    }
+    ctaWithinReach = true;
+  } else {
+    ctaApproachPulse?.cancel();
+    ctaApproachPulse = undefined;
+    if (distance >= concernReach + 8 || ctaWithinReach === undefined) ctaWithinReach = false;
+  }
+}
+
+function enableCTAProximity() {
+  concernAction.classList.add("is-proximity-ready");
+  scheduleConcernProximity();
+}
+
+function revealDesktopCTA() {
+  if (window.innerWidth < 1024) return;
+  const button = concernCTA.getBoundingClientRect();
+  const selectedCard = concernButtons[selectedConcern].getBoundingClientRect();
+  const viewportBottom = window.innerHeight;
+  const hiddenHeight = button.bottom + 16 - viewportBottom;
+  if (hiddenHeight <= 0 || button.top > viewportBottom + 160 ||
+      selectedCard.bottom <= 0 || selectedCard.top >= viewportBottom) return;
+  window.scrollBy({ top: hiddenHeight, behavior: reducedMotion.matches ? "instant" : "smooth" });
+}
+
+async function activateCTA(selection, quicker) {
+  concernAction.classList.add("is-connector-visible");
+  if (!reducedMotion.matches) {
+    const tail = ctaLight.offsetHeight;
+    const travel = ctaLight.parentElement.clientHeight;
+    ctaEffect = ctaLight.animate([
+      { transform: `translateY(${-tail}px)`, opacity: .72 },
+      { transform: `translateY(${travel - tail}px)`, opacity: 1 },
+    ], { duration: quicker ? 300 : 450, easing: "linear" });
+    await ctaEffect.finished.catch(() => {});
+    if (selection !== concernSelection) return;
+  }
+
+  concernAction.classList.add("is-illuminated");
+  revealDesktopCTA();
+  if (reducedMotion.matches) {
+    enableCTAProximity();
+    return;
+  }
+  concernAction.classList.add("is-activating-corners");
   ctaEffect = concernCTA.animate([
     { "--concern-corner-energy": 0 },
     { "--concern-corner-energy": 1, offset: .32 },
     { "--concern-corner-energy": 0 },
   ], { duration: 620, easing: "ease-in-out" });
   await ctaEffect.finished.catch(() => {});
-  if (activation === ctaActivation) cancelCTAEffect();
+  if (selection === concernSelection) {
+    cancelCTAEffect();
+    enableCTAProximity();
+  }
 }
 
 concernCTA.addEventListener("click", event => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   cancelCTAEffect();
-  if (ctaRequested) concernAction.classList.add("is-illuminated");
+  resetCTAProximity();
 });
 
 new ResizeObserver(positionGridLights).observe(concernGrid);
@@ -208,6 +274,10 @@ new IntersectionObserver(([entry]) => {
   syncConcernGrid();
 }).observe(question);
 document.addEventListener("visibilitychange", syncConcernGrid);
+document.addEventListener("visibilitychange", () => {
+  ctaMouseInput = false;
+  resetCTAProximity();
+});
 reducedMotion.addEventListener("change", syncConcernGrid);
 
 function updateConcernProximity() {
@@ -219,6 +289,7 @@ function updateConcernProximity() {
     ? concernButtons.indexOf(document.activeElement) : -1;
   const pointerInSection = concernPointer && concernPointer.x >= withinView.left &&
     concernPointer.x <= withinView.right && concernPointer.y >= withinView.top && concernPointer.y <= withinView.bottom;
+  updateCTAProximity(inView, pointerInSection);
   const distances = inView && pointerInSection ? concernButtons.map(button => {
     const rect = button.getBoundingClientRect();
     return Math.hypot(
@@ -267,7 +338,12 @@ function updateConcernProximity() {
   }
   gridProximity.classList.toggle("is-lit", next >= 0);
   gridProximity.style.setProperty("--grid-proximity", gridStrength);
-  concernPicker.style.setProperty("--concern-frame-proximity", Math.max(0, 1 - distance / 55));
+  const frame = concernFrame.getBoundingClientRect();
+  const frameDistance = inView && pointerInSection ? Math.hypot(
+    Math.max(0, frame.left - concernPointer.x, concernPointer.x - frame.right),
+    Math.max(0, frame.top - concernPointer.y, concernPointer.y - frame.bottom),
+  ) : Infinity;
+  concernPicker.style.setProperty("--concern-frame-proximity", Math.max(0, 1 - frameDistance / 55));
   if (!inView) concernPointer = undefined;
 }
 
@@ -282,8 +358,14 @@ function clearConcernPointer() {
 
 question.addEventListener("pointermove", event => {
   if (event.pointerType !== "mouse" || !concernHover.matches) return;
+  ctaMouseInput = true;
   concernPointer = { x: event.clientX, y: event.clientY };
   scheduleConcernProximity();
+}, { passive: true });
+question.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse") return;
+  ctaMouseInput = false;
+  resetCTAProximity();
 }, { passive: true });
 question.addEventListener("pointerleave", clearConcernPointer);
 question.addEventListener("pointercancel", clearConcernPointer);
@@ -335,49 +417,105 @@ for (const element of [concernPicker, concernFrame, ...concernButtons]) concernR
 stackedConcerns.addEventListener("change", positionConcernPaths);
 positionConcernPaths();
 
+function displayConcernDetail(activeDetail) {
+  concernDescriptions.forEach((item, index) => {
+    if (index === activeDetail) item.removeAttribute("aria-hidden");
+    else item.setAttribute("aria-hidden", "true");
+  });
+  return concernAnalysis.describe(activeDetail);
+}
+
+question.addEventListener("truvie:portal-entry", () => {
+  // Invalidate any selection still waiting for its connector or answer to finish.
+  concernSelection += 1;
+  selectedConcern = -1;
+  cancelCTAEffect();
+  resetCTAProximity();
+  concernAction.classList.remove("is-connector-visible", "is-illuminated", "is-proximity-ready");
+  concernFrameGlow?.cancel();
+  concernLayerAnimations.forEach(animation => animation.cancel());
+  gridConnectionAnimation?.cancel();
+  concernButtons.forEach((choice, index) => {
+    choice.setAttribute("aria-pressed", "false");
+    choice.removeAttribute("data-hover-reset");
+    const path = concernPaths[index];
+    path.classList.remove("is-connected", "is-quick-connection");
+    path.getAnimations().forEach(animation => animation.cancel());
+  });
+  displayConcernDetail(0);
+  for (const detail of concernDescriptions) {
+    detail.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+  }
+  concernAnalysis.morph(0, true);
+  concernAnnouncement.textContent = "";
+  clearConcernPointer();
+});
+
 concernButtons.forEach((button, index) => {
   button.addEventListener("pointerleave", () => {
     button.removeAttribute("data-hover-reset");
     scheduleConcernProximity();
   });
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
+    const selection = ++concernSelection;
+    const quicker = desktopConcernMotion.matches && selectedConcern !== -1 && selectedConcern !== index;
+    cancelCTAEffect();
+    concernFrameGlow?.cancel();
+    concernAction.classList.remove("is-connector-visible", "is-illuminated", "is-proximity-ready");
+    resetCTAProximity();
     selectedConcern = selectedConcern === index ? -1 : index;
     button.toggleAttribute("data-hover-reset", selectedConcern === -1);
     scheduleConcernProximity();
     for (const [item, choice] of concernButtons.entries()) {
       choice.setAttribute("aria-pressed", String(item === selectedConcern));
+      concernPaths[item].classList.toggle("is-quick-connection", quicker && item === selectedConcern);
       concernPaths[item].classList.toggle("is-connected", item === selectedConcern);
     }
-    lightConcernConnection(concernPaths[selectedConcern]);
-    const activeDetail = selectedConcern + 1;
-    for (const group of [concernDescriptions, ...concernLabels]) {
-      group.forEach((item, index) => {
-        if (index === activeDetail) item.removeAttribute("aria-hidden");
-        else item.setAttribute("aria-hidden", "true");
-      });
+    const path = concernPaths[selectedConcern];
+    lightConcernConnection(path);
+    const gridLight = path && gridConnectionAnimation?.finished.catch(() => {});
+    if (path) {
+      await Promise.allSettled(path.getAnimations().map(animation => animation.finished));
+      if (selection !== concernSelection) return;
     }
+
+    const activeDetail = selectedConcern + 1;
+    const diagramSummary = displayConcernDetail(activeDetail);
     concernAnnouncement.textContent = [
       concernDescriptions[activeDetail].textContent.trim(),
-      concernLabels.map(step => step[activeDetail].textContent).join(" → "),
+      diagramSummary,
     ].join(" ");
     concernLayerAnimations.forEach(animation => animation.cancel());
     if (!reducedMotion.matches) {
+      if (path) {
+        concernFrameGlow = concernFrame.animate([
+          { "--concern-frame-energy": 0 },
+          { "--concern-frame-energy": 1, offset: .25 },
+          { "--concern-frame-energy": 0 },
+        ], { duration: 620, easing: "ease-in-out" });
+      }
       concernLayerAnimations = concernLayers.map((layer, index) => layer.animate([
         { transform: "translate(0, 0)" },
         { transform: index === 0 ? "translate(-7px, -5px)" : "translate(7px, 5px)", offset: .55 },
         { transform: "translate(0, 0)" },
       ], { delay: 200, duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
     }
-    if (selectedConcern !== -1) ctaRequested = true;
-    activateCTA();
+    const diagram = concernAnalysis.morph(activeDetail, reducedMotion.matches);
+    if (!path) return;
+    const answer = concernFrame.getAnimations({ subtree: true });
+    await Promise.allSettled([diagram, gridLight, ...answer.map(animation => animation.finished)]);
+    if (selection === concernSelection) activateCTA(selection, quicker);
   });
 });
 
 reducedMotion.addEventListener("change", () => {
+  resetCTAProximity();
+  scheduleConcernProximity();
   if (!reducedMotion.matches) return;
   concernLayerAnimations.forEach(animation => animation.cancel());
+  concernFrameGlow?.cancel();
+  concernAnalysis.finish();
   cancelCTAEffect();
-  if (ctaRequested) concernAction.classList.add("is-illuminated");
 });
 
 if (!reducedMotion.matches) {

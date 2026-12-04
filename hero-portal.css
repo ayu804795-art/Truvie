@@ -1,5 +1,14 @@
 .hero.is-portal-active .hero-water { visibility: hidden; }
-.hero.is-portal-active .hero-copy { opacity: var(--portal-copy-opacity, 1); }
+.hero.is-portal-active .hero-copy { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero.is-portal-active .hero-visual {
+    animation: portal-background-defocus 480ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+}
+@keyframes portal-background-defocus {
+  from { filter: contrast(1.1) saturate(1.08) blur(0); }
+  to { filter: contrast(1.1) saturate(1.08) blur(14px); }
+}
 .hero.is-portal-active .hero-cta-surface {
   scale: var(--portal-button-scale, 1);
   background-color: var(--off-white);
