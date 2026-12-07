@@ -227,7 +227,7 @@
     const blendGoal = gathered ? 1 : 0;
     gatherBlend += (blendGoal - gatherBlend) * (1 - Math.exp(-elapsed / 145));
     if (Math.abs(gatherBlend - blendGoal) < .002) gatherBlend = blendGoal;
-    hero.style.setProperty("--water-orbit-gain", 1 - gatherBlend);
+    hero.style.setProperty("--water-rise-gain", 1 - gatherBlend);
     const centers = objects.map(object => {
       const rect = object.element.getBoundingClientRect();
       return { x: (rect.left + rect.right) / 2 - object.x, y: (rect.top + rect.bottom) / 2 - object.y, radius: object.radius * 1.08 };
@@ -343,7 +343,7 @@
     frame = 0;
     previousTime = 0;
     hero.classList.remove("is-water-gathered");
-    hero.style.removeProperty("--water-orbit-gain");
+    hero.style.removeProperty("--water-rise-gain");
     hero.style.removeProperty("--water-fit-scale");
     cta.style.removeProperty("--cta-light");
     light = 0;

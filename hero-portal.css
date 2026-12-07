@@ -11,8 +11,7 @@
 }
 .hero.is-portal-active .hero-cta-surface {
   scale: var(--portal-button-scale, 1);
-  background-color: var(--off-white);
-  transition: background-color 110ms ease;
+  color: var(--off-white);
 }
 
 .hero-portal {
