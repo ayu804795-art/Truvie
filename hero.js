@@ -605,7 +605,6 @@ function render() {
   backToTop.disabled = !showBackToTop;
   const readProgress = scrollRange > 0 ? clamp(scrollTop / scrollRange) : 0;
   backToTop.style.setProperty("--read-progress", `${readProgress * 100}%`);
-  header.classList.toggle("is-compact", scrollTop > 65);
   updateCurrentHeaderLink();
   if (!storyViewport.matches) return;
 
@@ -676,7 +675,7 @@ function hideCursorRing() {
 
 function isLightCursorSurface(target, x, y) {
   if (target.closest(".button, .skip-link")) return true;
-  if (target.closest(".site-header.is-compact .header-inner, .back-to-top")) return false;
+  if (target.closest(".site-header .header-inner, .back-to-top")) return false;
   if (target.closest(".site-header")) {
     target = document.elementsFromPoint(x, y).find(element => !element.closest(".site-header")) ?? document.body;
   }
