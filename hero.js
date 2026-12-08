@@ -3,7 +3,7 @@ const header = document.querySelector(".site-header");
 const story = document.querySelector(".brand-story");
 const question = story.querySelector(".perspective");
 const connection = story.querySelector(".experience");
-const promise = story.querySelector(".promise");
+const promise = story.querySelector("#brand-promise");
 const art = story.querySelector(".story-art");
 const squares = [...art.querySelectorAll(".story-square")];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -680,7 +680,7 @@ function isLightCursorSurface(target, x, y) {
   if (target.closest(".site-header")) {
     target = document.elementsFromPoint(x, y).find(element => !element.closest(".site-header")) ?? document.body;
   }
-  if (target.closest(".hero, .perspective, .survey-analysis, .site-footer")) return false;
+  if (target.closest(".hero, .perspective, .survey-analysis, .product-gallery, .site-footer")) return false;
   if (!storyViewport.matches) return !target.closest(".promise");
   if (!target.closest(".promise")) return true;
 

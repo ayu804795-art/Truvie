@@ -376,7 +376,24 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .site-header nav a[aria-current="location"] { font-weight: 900; }
 .header-logo-filter { position: absolute; pointer-events: none; }
 
+.site-header.is-compact .header-inner {
+  top: 18px;
+  width: min(344px, calc(100% - 28px));
+  height: 48px;
+  padding-inline: clamp(12px, 4vw, 20px);
+  border-radius: 28px 34px 30px 24px / 24px 24px 24px 24px;
+  box-shadow: 0 8px 22px #06101e38;
+}
+
+.site-header.is-compact .header-inner::before { opacity: 1; }
+.site-header.is-compact .brand-logo { height: 19px; }
+.site-header.is-compact nav { gap: clamp(10px, 3vw, 16px); }
 main [id] { scroll-margin-top: 86px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header .header-inner, .site-header .header-inner::before,
+  .site-header .brand-logo { transition: none; }
+}
 
 .hero {
   position: relative;
