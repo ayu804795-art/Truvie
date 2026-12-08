@@ -390,6 +390,12 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .site-header.is-compact nav { gap: clamp(10px, 3vw, 16px); }
 main [id] { scroll-margin-top: 86px; }
 
+main .texture-showcase {
+  min-height: 100svh;
+  scroll-margin-top: 0;
+  background: #101e2b;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .site-header .header-inner, .site-header .header-inner::before,
   .site-header .brand-logo { transition: none; }
@@ -694,9 +700,16 @@ main [id] { scroll-margin-top: 86px; }
   padding-block: clamp(84px, 11svh, 124px) 36px;
   scroll-margin-top: 0;
   color: var(--off-white);
-  background:
-    radial-gradient(ellipse at 93% 42%, #2547608c, transparent 53%),
-    linear-gradient(#17283a, #142638 34%, #182d40);
+  background: #17283a;
+}
+
+.concern-room {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .perspective-grid {
@@ -706,15 +719,6 @@ main [id] { scroll-margin-top: 86px; }
   pointer-events: none;
   overflow: clip;
   mask-image: radial-gradient(ellipse at 72% 48%, #000 4%, #0009 40%, transparent 73%);
-}
-.perspective-grid::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(transparent 0 24px, #a6c7da12 25px 26px, transparent 27px 37px),
-    repeating-linear-gradient(90deg, transparent 0 85px, #a6c7da0c 86px 87px, transparent 88px 129px);
-  filter: blur(.8px);
 }
 .grid-flow, .grid-pulse, .grid-proximity, .grid-connection-light { position: absolute; opacity: 0; }
 .grid-flow {
@@ -727,6 +731,7 @@ main [id] { scroll-margin-top: 86px; }
   height: var(--grid-trail, 80px);
   background: linear-gradient(transparent, #bed5e2 54%, transparent);
 }
+.perspective:not(:has(.concern-choice[aria-pressed="true"])) .grid-flow.is-vertical { visibility: hidden; }
 .grid-pulse {
   width: 2px;
   height: 2px;
@@ -961,6 +966,7 @@ main [id] { scroll-margin-top: 86px; }
   background: #567f9912;
   pointer-events: none;
 }
+.concern-frame:not(.has-answer) { opacity: 0 !important; visibility: hidden; }
 .concern-frame-layer + .concern-frame-layer {
   z-index: -2;
   inset: 10px 6px;
@@ -1178,7 +1184,7 @@ main [id] { scroll-margin-top: 86px; }
 .concern-action:not(.is-illuminated) .concern-next { visibility: hidden; }
 .hero-portal .concern-action,
 .perspective.is-awaiting-entry :is(.concern-action, .concern-connections),
-body:has(.hero.is-portal-active) #brand-perspective .concern-action { opacity: 0; visibility: hidden; }
+body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visibility: hidden; }
 .concern-action .concern-next:active {
   --concern-corner-base: 1.12;
   background-color: #52758ce6;
@@ -1241,6 +1247,7 @@ body:has(.hero.is-portal-active) #brand-perspective .concern-action { opacity: 0
   .concern-description { transition-duration: 200ms; transition-delay: 400ms; }
   .concern-description[aria-hidden="true"] { transition-duration: 150ms; transition-delay: 250ms; }
   .concern-next { transition: background-color 400ms ease-in-out; }
+  .concern-action.is-illuminated .concern-next { animation: concern-reveal 450ms ease-out both; }
   .concern-next::before { transition: filter 350ms ease-in-out; }
   .concern-action.is-activating-corners .concern-next::before { transition: none; }
   .is-proximity-ready .concern-next {
@@ -1332,6 +1339,44 @@ body:has(.hero.is-portal-active) #brand-perspective .concern-action { opacity: 0
 
 @keyframes question-reveal {
   from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-awaiting-entry .concern-room {
+    opacity: 0;
+    clip-path: inset(0 50%);
+  }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-awaiting-entry .question-layout {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-room-opening .concern-room {
+    animation: concern-room-door 1450ms cubic-bezier(.42, 0, .28, 1) both;
+  }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering :is(.question-heading h2 > *, .concern-prompt) {
+    animation: concern-scroll-text 530ms cubic-bezier(.25, .65, .35, 1) var(--entry-delay) both;
+  }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .question-heading h2 > span { --entry-delay: 0ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .question-heading h2 > strong { --entry-delay: 530ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-prompt { --entry-delay: 1060ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering :is(.concern-note, .concern-list > li) {
+    animation: concern-reveal 560ms var(--concern-ease) var(--entry-delay) both;
+  }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-note { --entry-delay: 1590ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li { --entry-delay: 1770ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li:nth-child(2) { --entry-delay: 1950ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li:nth-child(3) { --entry-delay: 2130ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li:nth-child(4) { --entry-delay: 2310ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-frame { animation: none; }
+}
+
+@keyframes concern-room-door {
+  from { opacity: 0; clip-path: inset(0 50%); }
+  to { opacity: 1; clip-path: inset(0); }
+}
+@keyframes concern-scroll-text {
+  from { opacity: 0; translate: -24px 0; }
   to { opacity: 1; translate: 0 0; }
 }
 @keyframes concern-line-reveal {

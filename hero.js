@@ -3,7 +3,7 @@ const header = document.querySelector(".site-header");
 const story = document.querySelector(".brand-story");
 const question = story.querySelector(".perspective");
 const connection = story.querySelector(".experience");
-const promise = story.querySelector("#brand-promise");
+const promise = story.querySelector("#section-05");
 const art = story.querySelector(".story-art");
 const squares = [...art.querySelectorAll(".story-square")];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -425,10 +425,12 @@ function displayConcernDetail(activeDetail) {
   return concernAnalysis.describe(activeDetail);
 }
 
-question.addEventListener("truvie:portal-entry", () => {
+function resetConcernSelection() {
   // Invalidate any selection still waiting for its connector or answer to finish.
   concernSelection += 1;
   selectedConcern = -1;
+  concernFrame.classList.remove("has-answer");
+  concernFrame.inert = true;
   cancelCTAEffect();
   resetCTAProximity();
   concernAction.classList.remove("is-connector-visible", "is-illuminated", "is-proximity-ready");
@@ -449,7 +451,9 @@ question.addEventListener("truvie:portal-entry", () => {
   concernAnalysis.morph(0, true);
   concernAnnouncement.textContent = "";
   clearConcernPointer();
-});
+}
+question.addEventListener("truvie:portal-entry", resetConcernSelection);
+question.addEventListener("truvie:scroll-room-reset", resetConcernSelection);
 
 concernButtons.forEach((button, index) => {
   button.addEventListener("pointerleave", () => {
@@ -464,6 +468,8 @@ concernButtons.forEach((button, index) => {
     concernAction.classList.remove("is-connector-visible", "is-illuminated", "is-proximity-ready");
     resetCTAProximity();
     selectedConcern = selectedConcern === index ? -1 : index;
+    concernFrame.classList.remove("has-answer");
+    concernFrame.inert = true;
     button.toggleAttribute("data-hover-reset", selectedConcern === -1);
     scheduleConcernProximity();
     for (const [item, choice] of concernButtons.entries()) {
@@ -481,6 +487,10 @@ concernButtons.forEach((button, index) => {
 
     const activeDetail = selectedConcern + 1;
     const diagramSummary = displayConcernDetail(activeDetail);
+    if (path) {
+      concernFrame.classList.add("has-answer");
+      concernFrame.inert = false;
+    }
     concernAnnouncement.textContent = [
       concernDescriptions[activeDetail].textContent.trim(),
       diagramSummary,
@@ -489,9 +499,9 @@ concernButtons.forEach((button, index) => {
     if (!reducedMotion.matches) {
       if (path) {
         concernFrameGlow = concernFrame.animate([
-          { "--concern-frame-energy": 0 },
-          { "--concern-frame-energy": 1, offset: .25 },
-          { "--concern-frame-energy": 0 },
+          { opacity: 0, "--concern-frame-energy": 0 },
+          { opacity: .8, "--concern-frame-energy": 1, offset: .45 },
+          { opacity: 1, "--concern-frame-energy": 0 },
         ], { duration: 620, easing: "ease-in-out" });
       }
       concernLayerAnimations = concernLayers.map((layer, index) => layer.animate([
@@ -520,20 +530,50 @@ reducedMotion.addEventListener("change", () => {
 
 if (!reducedMotion.matches) {
   const questionHeading = question.querySelector(".question-heading");
+  const roomCanvas = question.querySelector(".concern-room");
+  const showcase = document.getElementById("section-02");
   question.classList.add("is-awaiting-entry");
-  const questionEntry = new IntersectionObserver(([entry], observer) => {
-    if (!question.classList.contains("is-awaiting-entry")) {
-      observer.disconnect();
+  function revealQuestionWhenVisible() {
+    if (reducedMotion.matches || hero.classList.contains("is-portal-active")) return;
+    const previousRoom = showcase.getBoundingClientRect();
+    const bounds = question.getBoundingClientRect();
+    const readingLine = window.innerHeight * .48;
+    const backInShowcase = previousRoom.top <= readingLine && previousRoom.bottom >= window.innerHeight * .75;
+    if (backInShowcase || bounds.bottom <= 0) {
+      if (question.classList.contains("is-entering") || question.classList.contains("is-room-opening")) {
+        question.classList.remove("is-entering", "is-room-opening", "is-room-open", "is-portal-entry");
+        question.dispatchEvent(new Event("truvie:scroll-room-reset"));
+      }
+      question.style.removeProperty("--entry-offset");
+      question.classList.add("is-scroll-room-entry", "is-awaiting-entry");
       return;
     }
-    if (hero.classList.contains("is-portal-active")) return;
-    const headingPassed = entry.boundingClientRect.bottom <= 0;
-    if (entry.intersectionRatio < .35 && !headingPassed) return;
+    if (!question.classList.contains("is-awaiting-entry")) return;
+    const heading = questionHeading.getBoundingClientRect();
+    const visibleHeight = Math.min(heading.bottom, window.innerHeight) - Math.max(heading.top, 0);
+    if (question.classList.contains("is-scroll-room-entry") && !question.classList.contains("is-portal-entry")) {
+      const roomVisible = Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0);
+      if (roomVisible >= window.innerHeight * .12) question.classList.add("is-room-opening");
+      if (!question.classList.contains("is-room-open") || visibleHeight < heading.height * .35) return;
+    }
+    if (visibleHeight < heading.height * .35 && heading.bottom > 0) return;
 
     question.classList.replace("is-awaiting-entry", "is-entering");
-    observer.disconnect();
-  }, { threshold: .35 });
+  }
+  roomCanvas.addEventListener("animationend", event => {
+    if (event.animationName !== "concern-room-door") return;
+    question.classList.add("is-room-open");
+    revealQuestionWhenVisible();
+  });
+  reducedMotion.addEventListener("change", () => {
+    if (!reducedMotion.matches) return;
+    question.classList.remove("is-awaiting-entry", "is-room-opening", "is-room-open");
+  });
+  const questionEntry = new IntersectionObserver(revealQuestionWhenVisible, { threshold: .35 });
   questionEntry.observe(questionHeading);
+  window.addEventListener("scroll", revealQuestionWhenVisible, { passive: true });
+  requestAnimationFrame(revealQuestionWhenVisible);
+  hero.addEventListener("truvie:portal-end", () => requestAnimationFrame(revealQuestionWhenVisible));
 }
 
 function navigateToSection(event) {

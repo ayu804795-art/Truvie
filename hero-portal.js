@@ -2,7 +2,7 @@
   const hero = document.querySelector(".hero");
   const link = hero.querySelector(".hero-cta");
   const water = [...hero.querySelectorAll(".hero-water")];
-  const target = document.getElementById("brand-perspective");
+  const target = document.getElementById("section-03");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const svgNamespace = "http://www.w3.org/2000/svg";
   let running = false;
@@ -69,6 +69,8 @@
     snapshot.style.removeProperty("--entry-offset");
     snapshot.removeAttribute("id");
     snapshot.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+    const roomPreview = snapshot.querySelector(".concern-room");
+    if (roomPreview) target.dispatchEvent(new CustomEvent("truvie:room-preview", { detail: roomPreview }));
     targetView.append(snapshot);
 
     const rim = document.createElement("div");

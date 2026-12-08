@@ -1,5 +1,5 @@
 (() => {
-  const section = document.querySelector("#brand-experience");
+  const section = document.querySelector("#section-04");
   const find = selector => section.querySelector(selector);
   const upper = find(".question-pool--upper");
   const lower = find(".question-pool--lower");
@@ -592,7 +592,7 @@
       bringIntoView(find("#understanding-safety-title"));
       return;
     }
-    const target = document.getElementById("brand-promise");
+    const target = document.getElementById("section-05");
     const handoff = target?.querySelector("#product-handoff");
     const summary = handoff?.querySelector(".product-handoff-summary");
     if (!target || !summary) {
