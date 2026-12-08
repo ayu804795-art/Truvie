@@ -102,6 +102,47 @@
   // Curated comparisons matched on pairs of clues. These do not infer a skin type.
   const discoveries = [
     {
+      id: "makeup-removal", sampleId: "products", specific: true,
+      clues: [/메이크업|화장|파운데이션|쿠션|마스카라|워터프루프|선크림/, /지우|지워|제거|리무버|클렌징\s*(?:밤|오일)/],
+      prompt: "잘 지워지는 느낌과 헹군 뒤의 느낌은 같을까요?",
+      title: "메이크업 제거와 헹군 뒤의 사용감을 나눠 보세요.",
+      concepts: ["메이크업 제거", "↔", "헹군 뒤의 느낌"],
+      clue: "입력에서 메이크업이나 선크림을 지우는 상황이 확인됐어요.",
+      explanation: "밤과 오일의 제형 차이를 비교하면서 녹여 펴 바를 때와 물로 헹굴 때 중 어느 단계가 더 불편한지 살펴보세요.",
+      criterion: "메이크업 제거용 제형과 헹군 뒤의 사용감.",
+    },
+    {
+      id: "cleansing-comfort", sampleId: "traits", specific: true,
+      clues: [/세안|세수|클렌저|클렌징\s*(?:폼|젤)|폼\s*클렌징|헹구|헹군/, /당기|당겨|당김|건조|뻣뻣|뽀득|불편/],
+      exclude: /(?:이마|코|티존|T존).*?(?:번들|유분|피지)/,
+      prompt: "헹군 직후와 잠시 지난 뒤의 느낌은 같을까요?",
+      title: "씻기는 느낌과 세안 뒤 편안함을 나눠 보세요.",
+      concepts: ["세안 중 제형", "↔", "헹군 뒤의 느낌"],
+      clue: "세안 과정이나 헹군 뒤 느낀 불편에 관한 단서가 있어요.",
+      explanation: "젤과 폼의 차이를 볼 때 거품이나 발림 외에, 헹군 직후와 시간이 조금 지난 뒤의 당김을 따로 비교해 보세요.",
+      criterion: "세안 제형과 헹군 뒤의 편안함을 함께 비교하기.",
+    },
+    {
+      id: "sunscreen-finish", sampleId: "products", specific: true,
+      clues: [/선크림|선케어|선스크린|자외선\s*차단제|선블록|썬크림/, /번들|끈적|밀리|밀려|밀림|무거|무겁|백탁|겹쳐|메이크업|화장|마무리/],
+      prompt: "선크림만 바를 때와 그 위에 화장할 때 느낌이 같을까요?",
+      title: "선크림의 단독 사용감과 겹쳐 바를 때를 나눠 보세요.",
+      concepts: ["선크림 단독", "↔", "베이스를 겹친 뒤"],
+      clue: "입력에서 자외선 차단제와 사용감에 관한 단서가 확인됐어요.",
+      explanation: "제품마다 표시된 차단 정보와 제형을 확인하고, 평소 사용하는 베이스를 겹쳤을 때의 표현을 따로 비교해 보세요.",
+      criterion: "차단 표시를 확인하고 제형과 겹쳐 바른 뒤의 마무리감을 비교하기.",
+    },
+    {
+      id: "base-finish", sampleId: "products", specific: true,
+      clues: [/쿠션|파운데이션|베이스\s*메이크업|파우더/, /번들|유분|피지|들뜨|들떠|각질|건조|당김|당겨|마무리|광택|매트/],
+      prompt: "얼굴 전체에 같은 마무리가 필요할까요?",
+      title: "베이스 마무리감은 신경 쓰이는 부위부터 비교해 보세요.",
+      concepts: ["보이는 마무리", "↔", "부위별 표현"],
+      clue: "입력에서 베이스 메이크업과 피부에 남는 표현을 함께 언급했어요.",
+      explanation: "매트와 광채 마무리를 볼 때 얼굴 전체의 인상과, 볼이나 이마에서 실제로 신경 쓰이는 표현을 따로 비교해 보세요.",
+      criterion: "부위별로 편하게 느껴지는 베이스 마무리감.",
+    },
+    {
       id: "wear-and-comfort", sampleId: "products",
       clues: [/시간.*(당|건조)|다시\s*(당|건조)|오후.*(당|건조)|지속/, /무겁|무거|답답|끈적|제형/],
       prompt: "보습이 오래가려면 무거운 크림을 써야 할까요?",
@@ -174,6 +215,10 @@
     },
   ];
   const opticalNotes = {
+    "makeup-removal": ["평소 사용한 메이크업이 어느 단계에서 지워지는지 살펴보세요.", "헹군 뒤 잔여감과 당김을 따로 살펴보세요."],
+    "cleansing-comfort": ["젤과 폼을 얼굴에 펴 바를 때의 차이를 살펴보세요.", "헹군 직후와 잠시 뒤의 당김을 비교해 보세요."],
+    "sunscreen-finish": ["단독으로 발랐을 때 마무리감과 차단 표시를 확인해 보세요.", "평소 쓰는 베이스를 올렸을 때 표현이 달라지는지 살펴보세요."],
+    "base-finish": ["매트와 광채 중 어떤 표현이 마음에 드는지 확인해 보세요.", "같은 제형이라도 볼과 이마에서 마무리가 어떻게 다른지 비교해 보세요."],
     "wear-and-comfort": ["바를 때 느끼는 무게감과 끈적임을 살펴보세요.", "몇 시간 뒤에도 당김 없이 편안한지 살펴보세요."],
     "zones-and-time": ["같은 시각에 볼과 이마처럼 서로 다른 부위를 비교해 보세요.", "같은 부위를 기준으로 바른 직후와 시간이 지난 뒤를 살펴보세요."],
     "layers-and-application": ["제품 하나만 바른 날에도 밀림이 생기는지 살펴보세요.", "평소 쓰는 순서로 겹쳐 바를 때 어느 단계에서 밀리는지 살펴보세요."],
@@ -189,8 +234,8 @@
     const observed = input.replace(/(?:당기|땅기|건조하|번들거리|끈적이)지\s*(?:않|없)[\p{L}]*/gu, "")
       .replace(/(?:당김|건조함|번들거림|유분|끈적임)(?:이|은|도)?\s*(?:없|아니)[\p{L}]*/gu, "");
     const interests = new Set(selectedCategories().map(button => button.dataset.topic));
-    const relevance = item => item.clues.length * 2 + Number(interests.has(item.sampleId));
-    discovery = discoveries.filter(item => item.clues.every(clue => clue.test(observed)))
+    const relevance = item => item.clues.length * 2 + Number(interests.has(item.sampleId)) + Number(Boolean(item.specific)) * 2;
+    discovery = discoveries.filter(item => !item.exclude?.test(observed) && item.clues.every(clue => clue.test(observed)))
       .sort((left, right) => relevance(right) - relevance(left))[0];
     const signals = [
       ["상황", /세안\s*(?:직)?후|샤워\s*후|마스크|운동\s*후|아침|오후|저녁|밤|시간이?\s*지나|몇\s*시간|바른\s*직후|다시|겨울|여름/g],
