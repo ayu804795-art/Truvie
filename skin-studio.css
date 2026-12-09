@@ -10,7 +10,7 @@
   min-height: 100svh;
   padding-block: max(88px, calc(var(--header-height) + 16px)) clamp(24px, 4svh, 44px);
   color: var(--studio-ink);
-  background: var(--studio-surface) url("assets/studio-consultation-desk.png") center / cover no-repeat;
+  background: var(--studio-surface);
 }
 .skin-studio::before {
   content: "";
@@ -57,61 +57,73 @@ main .skin-studio[id] { scroll-margin-top: 0; }
 .studio-invitation { text-align: center; }
 .studio-invitation #studio-title {
   margin: 0;
-  font-size: clamp(28px, 4vw, 51px);
-  line-height: 1.19;
+  font-size: clamp(31px, 4.1vw, 54px);
+  font-weight: 590;
+  line-height: 1.23;
   letter-spacing: -.046em;
-  color: #f3f7fa;
+  color: #192f40;
   text-wrap: balance;
 }
-.studio-invitation p {
-  margin: 13px auto 0;
-  max-width: 38em;
-  color: #bfcfda;
-  line-height: 1.65;
-  text-wrap: pretty;
-  word-break: keep-all;
-}
 .studio-desk-note {
-  margin-top: clamp(28px, 7svh, 65px);
-  padding: clamp(18px, 2.8vw, 32px) clamp(17px, 4vw, 42px) clamp(14px, 2vw, 23px);
-  border: 1px solid #93adbf79;
-  border-radius: 10px;
-  background: #273c4cf5;
-  box-shadow: inset 0 1px 0 #eaf7ff17, 0 8px 24px #080f1759;
-  backdrop-filter: blur(5px);
+  margin-top: clamp(18px, 3svh, 28px);
+  padding: clamp(19px, 2.8vw, 32px) clamp(17px, 4vw, 42px) clamp(17px, 2.6vw, 28px);
+  border: 1px solid #7292a9a3;
+  border-radius: 7px;
+  background: linear-gradient(153deg, rgb(244 249 251 / .90), rgb(214 230 239 / .79));
+  color: #192f40;
+  box-shadow: inset 0 1px 0 #faffffee, 0 6px 18px #1f3e501c;
+  backdrop-filter: blur(3px);
 }
-.studio-intake .studio-category-hint { margin: 0 0 10px; color: #c1d3e0; font-size: 13px; }
+.studio-desk-note :is(button, textarea):focus-visible { outline-color: #315972; }
+.studio-intake .studio-category-hint { margin: 0 0 12px; color: #314e63; font-size: 14px; }
 .studio-intake .studio-categories { gap: 8px; }
-.studio-writing-field { margin-top: clamp(17px, 3svh, 25px); }
+.studio-writing-field { margin-top: clamp(17px, 3svh, 24px); }
 .studio-intake .studio-categories button {
   width: auto;
-  min-height: 40px;
-  padding: 6px 13px;
-  border-radius: 6px;
-  border-color: #88a5b8;
-  background: #4b6578;
+  min-height: 42px;
+  padding: 7px 14px;
+  border-radius: 4px;
+  border-color: #91aebf;
+  background: #d9e8ef;
+  color: #203d51;
+}
+.studio-intake .studio-categories button:is(:hover, .is-near, :focus-visible) {
+  border-color: #567a95;
 }
 .studio-intake .studio-categories button[aria-pressed="true"] {
-  background: var(--studio-selected);
-  border-color: var(--studio-selected);
+  border-color: #192f40;
+  background: #192f40;
+  color: #f4faff;
 }
-.studio-intake .studio-actions { justify-content: center; margin-top: clamp(14px, 2.8svh, 24px); }
+.studio-intake .studio-actions { justify-content: flex-end; margin-top: clamp(13px, 2.3svh, 19px); }
 .studio-intake .studio-focus {
   position: relative;
-  gap: 14px;
-  min-height: 50px;
-  padding: 8px 15px;
-  border: 0;
-  font-size: clamp(15px, 2vw, 18px);
+  min-height: 46px;
+  padding: 8px 22px;
+  border: 1px solid #29465c;
+  border-radius: 5px;
+  background-color: #192f40;
+  background-image: linear-gradient(180deg, #8eb9d022, transparent 68%);
+  box-shadow: inset 0 1px 0 #e4f6ff34;
+  font-size: clamp(15px, 2vw, 17px);
   font-weight: 700;
-  color: #e7f5ff;
+  color: #f4faff;
 }
-.studio-intake .studio-focus:disabled:not(.is-focusing) { color: #b7c9d6; }
-.studio-focus-scan { display: grid; gap: 4px; width: 18px; }
-.studio-focus-scan i { height: 1px; background: currentColor; }
-.studio-focus-scan i:nth-child(2) { opacity: .72; }
-.studio-focus-scan i:nth-child(3) { opacity: .48; }
-.studio-intake .studio-focus:is(.is-near, :focus-visible, .is-focusing) { color: #fff; }
+.studio-intake .studio-focus:enabled:is(:hover, :focus-visible) {
+  background-color: #26475e;
+  border-color: #446b83;
+}
+.studio-intake .studio-focus:enabled:active {
+  translate: 0 1px;
+  background-color: #172b3b;
+  box-shadow: inset 0 1px 4px #081c2aa3;
+}
+.studio-intake .studio-focus:disabled:not(.is-focusing) {
+  color: #43596a;
+  border-color: #a6bdca;
+  background: #c2d4de;
+  box-shadow: none;
+}
 .skin-studio h2 {
   margin: .22em 0 clamp(24px, 4svh, 42px);
   font-size: clamp(40px, 5vw, 76px);
@@ -153,7 +165,7 @@ main .skin-studio[id] { scroll-margin-top: 0; }
     animation: studio-category-orbit 2300ms linear infinite;
   }
   .studio-categories button.is-near[aria-pressed="true"] .studio-category-trace rect {
-    stroke: #345772;
+    stroke: #d2efff;
   }
 }
 @keyframes studio-category-orbit {
@@ -182,13 +194,16 @@ main .skin-studio[id] { scroll-margin-top: 0; }
 .studio-concern::placeholder { color: var(--studio-muted); opacity: 1; }
 .studio-concern:focus { outline: none; border-color: var(--studio-ink); }
 .studio-intake .studio-concern {
-  min-height: 40px;
-  margin-top: 9px;
-  padding: 3px 0 8px;
+  min-height: calc(1.6em + 6px);
+  margin: 0;
+  padding: 0 0 5px;
   overflow: hidden;
   resize: none;
-  border-color: #a1b9cb9c;
+  border: 0;
+  border-bottom: 1px solid #688ba4;
+  border-radius: 0;
   background: transparent;
+  color: #192f40;
 }
 .studio-writing-field { position: relative; }
 .studio-intake .studio-concern.studio-concern-measure {
@@ -201,12 +216,12 @@ main .skin-studio[id] { scroll-margin-top: 0; }
   pointer-events: none;
   transition: none;
 }
-.studio-intake .studio-concern::placeholder { color: #c4d6e3; }
-.studio-intake .studio-concern:focus { border-color: #dae8f0; }
+.studio-intake .studio-concern::placeholder { color: #486276; }
+.studio-intake .studio-concern:focus { border-bottom-color: #234b68; }
 @media (max-width: 680px) {
   .skin-studio { background-position: 58% center; }
   .skin-studio::before { background: #101c2c43; }
-  .studio-desk-note { margin-top: clamp(30px, 6svh, 58px); }
+  .studio-desk-note { margin-top: clamp(17px, 3svh, 24px); }
 }
 .studio-actions { display: flex; justify-content: flex-end; align-items: center; margin-top: 18px; }
 .studio-focus {
@@ -294,7 +309,7 @@ main .skin-studio[id] { scroll-margin-top: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .skin-studio::before { transition: backdrop-filter 420ms ease, background-color 420ms ease; }
-  .studio-review .studio-review-rotation { animation: studio-review-turn 2600ms linear both; }
+  .studio-review .studio-review-rotation { animation: studio-review-turn 5100ms ease-in-out both; }
 }
 @keyframes studio-review-turn {
   from { transform: rotate(-35deg); opacity: .42; }
@@ -305,32 +320,24 @@ main .skin-studio[id] { scroll-margin-top: 0; }
 .studio-expansion-curtain { position: absolute; inset: 0; }
 .studio-expansion-frame { position: absolute; box-sizing: border-box; }
 .studio-content-pending .studio-layout { visibility: hidden; }
+.skin-studio.is-desk-preview .studio-layout { opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .studio-desk-note {
-    transition: border-color 360ms;
+    transition: border-color 250ms;
   }
   .studio-desk-note:focus-within {
-    border-color: #c4d6e3c4;
+    border-color: #6b91aabd;
   }
-  .studio-intake .studio-focus { transition: color 250ms; }
-  .studio-intake .studio-focus:is(:hover, :focus-visible, .is-focusing) .studio-focus-scan i {
-    animation: studio-focus-scan 420ms ease-out backwards;
-  }
-  .studio-intake .studio-focus .studio-focus-scan i:nth-child(2) { animation-delay: 65ms; }
-  .studio-intake .studio-focus .studio-focus-scan i:nth-child(3) { animation-delay: 130ms; }
-  .studio-intake .studio-concern { transition: height 260ms cubic-bezier(.22, 1, .36, 1), border-color 180ms; }
+  .studio-intake .studio-focus { transition: background-color 250ms ease, border-color 250ms ease, translate 100ms ease, box-shadow 160ms ease; }
+  .studio-intake .studio-concern { transition: height 260ms cubic-bezier(.22, 1, .36, 1), border-color 250ms; }
   .studio-focus:not(.is-focusing) .studio-lens:is(.is-near, :hover) .studio-lens-sheen::before {
     animation: studio-lens-orbit 2100ms linear infinite;
   }
   .studio-concern { transition: border-color 180ms; }
-  .studio-lens, .studio-lens i, .studio-lens::after { transition: rotate 240ms, scale 180ms, border-color 180ms; }
+  .studio-lens, .studio-lens i, .studio-lens::after { transition: rotate 240ms, scale 250ms, border-color 180ms; }
   .studio-optics i { animation: studio-align 650ms cubic-bezier(.22, 1, .36, 1) both; }
   .studio-optics b { animation: studio-sweep 340ms ease-in-out 530ms both; }
-}
-@keyframes studio-focus-scan {
-  from { opacity: .3; transform: scaleX(.55); }
-  55% { opacity: 1; transform: scaleX(1); }
 }
 @keyframes studio-lens-orbit {
   from { transform: rotate(0turn); opacity: .93; }
@@ -360,7 +367,7 @@ main .skin-studio[id] { scroll-margin-top: 0; }
     width: 82%;
     height: 72%;
     border-inline: 1px solid #647e9273;
-    animation: studio-review-field 2140ms ease-in-out both;
+    animation: studio-review-field 5100ms ease-in-out both;
   }
   .studio-review .studio-optics::after {
     content: "";
@@ -369,7 +376,7 @@ main .skin-studio[id] { scroll-margin-top: 0; }
     height: 7px;
     border: 1px solid var(--studio-selected);
     transform: rotate(45deg);
-    animation: studio-review-field 1020ms ease-in-out 930ms both;
+    animation: studio-review-field 1800ms ease-in-out 2300ms both;
   }
   .studio-review .studio-optics i {
     width: clamp(83px, 26vw, 134px);
@@ -377,7 +384,7 @@ main .skin-studio[id] { scroll-margin-top: 0; }
     border-color: var(--studio-muted);
     background: #a2b7c811;
     box-shadow: inset 0 0 0 4px #101e2b45;
-    animation: studio-review-layer 2140ms cubic-bezier(.22, 1, .36, 1) both;
+    animation: studio-review-layer 5100ms cubic-bezier(.22, 1, .36, 1) both;
   }
   .studio-review .studio-optics i:nth-child(1) { --layer-x: -71px; --layer-y: -19px; --lock-x: -14px; --lock-y: 6px; --open-x: -49px; }
   .studio-review .studio-optics i:nth-child(2) { --layer-x: 0px; --layer-y: 36px; --lock-x: 0px; --lock-y: -8px; --open-x: 0px; }
@@ -386,7 +393,7 @@ main .skin-studio[id] { scroll-margin-top: 0; }
     z-index: 1;
     width: 71%;
     box-shadow: 0 2px 0 #a2b7c84d;
-    animation: studio-review-scan 650ms ease-in-out 1050ms both;
+    animation: studio-review-scan 1000ms ease-in-out 2000ms both;
   }
 }
 @keyframes studio-review-layer {
@@ -404,3 +411,7 @@ main .skin-studio[id] { scroll-margin-top: 0; }
   20%, 79% { opacity: .93; }
   100% { transform: translateY(64px); opacity: 0; }
 }
+
+/* SECTION 04 scene fallback. */
+.skin-studio { background-color: #a5bbc9; }
+.skin-studio::before { background: transparent; }

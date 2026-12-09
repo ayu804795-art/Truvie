@@ -12,27 +12,11 @@
   concernMeasure.tabIndex = -1;
   concern.after(concernMeasure);
   const start = find(".studio-focus");
-  const explore = find(".studio-explore");
   const processing = find(".studio-processing");
   const processingTitle = find("#studio-processing-title");
-  const topicList = find(".studio-topics");
-  const observation = find(".studio-observation");
-  const save = find(".studio-save");
   const productSection = document.querySelector("#section-05");
   const galleryIntro = productSection.querySelector(".gallery-intro");
-  const perspective = productSection.querySelector(".gallery-perspective");
-  const perspectiveTitle = perspective.querySelector("h2");
-  const revealDiscovery = perspective.querySelector(".discovery-reveal");
-  const discoveryConcepts = perspective.querySelector(".discovery-concepts");
-  const opticalControls = perspective.querySelector(".discovery-optical-controls");
-  const opticalObservation = perspective.querySelector(".discovery-observation");
-  const opticalButtons = [...discoveryConcepts.querySelectorAll("button")];
-  const discoverySource = perspective.querySelector(".discovery-source");
-  const discoveryEvidence = perspective.querySelector(".discovery-evidence");
-  const discoveryResult = perspective.querySelector(".discovery-result");
-  const retryDiscovery = perspective.querySelector(".discovery-retry");
-  const discoverProducts = perspective.querySelector(".gallery-perspective-next");
-  const deeperDiscovery = perspective.querySelector(".discovery-deeper");
+  const recommendationHeading = productSection.querySelector("#promise-title");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const categories = [...find(".studio-categories").querySelectorAll("button")];
   const defaultPlaceholder = concern.placeholder;
@@ -54,50 +38,15 @@
     "other+traits": "평소 느끼는 피부의 특징이나 그 밖의 피부 고민을 자유롭게 남겨보세요.",
     "other+products": "화장품 선택에 관한 고민이나 평소 궁금했던 것을 자유롭게 남겨보세요.",
   };
-  const experiences = new Set();
-  const criteria = new Set();
-  let activeTopic;
   let composing = false;
   let entering = false;
   let starting = false;
-  let finishing = false;
+  const reviewHold = 1800;
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   let discovery;
-  let discoveryRevealed = false;
+  let evidence = [];
   let recommendationHeld = false;
   let nearCategory;
-
-  const topics = {
-    fit: {
-      label: "사용 전후 비교", keywords: /따갑|따가|가렵|붉|자극|트러블|뒤집|화끈|발진|민감/,
-      text: "제품을 바꾼 뒤 불편함이 생겼다면 사용을 쉬고, 어느 부위에서 언제부터 변화가 있었는지 살펴보세요.",
-      experience: "제품을 바꾼 뒤 피부가 불편했던 적이 있어요.",
-      criterion: "새 제품은 한 번에 하나씩 바꾸고 사용 전후를 비교하기",
-    },
-    ingredients: {
-      label: "성분표 비교", keywords: /성분|향료|향수|알레르기|레티놀|향이|전성분/,
-      text: "사용감이 비슷한 제품도 성분 구성이 다를 수 있어요. 전에 잘 써 온 제품과 불편했던 제품의 전성분표를 나란히 살펴보세요.",
-      experience: "특정 성분이 든 제품을 쓴 뒤 불편함을 느낀 적이 있어요.",
-      criterion: "전에 불편했던 제품을 참고해 전성분을 비교하기",
-    },
-    traits: {
-      label: "시간과 부위에 따른 변화", keywords: /건조|당김|당겨|땅겨|유분|번들|각질|피지|세안|복합|지성|수분/,
-      text: "세안 직후와 오후의 느낌을 비교해 보세요. 볼의 당김과 이마의 번들거림처럼 부위별 변화가 서로 다를 수 있어요.",
-      experience: "시간이나 부위에 따라 피부 느낌이 달라져요.",
-      criterion: "세안 후와 오후의 느낌을 부위별로 비교하기",
-    },
-    products: {
-      label: "제품을 고르는 기준", keywords: /제품|크림|화장품|선크림|클렌저|로션|추천|세럼|토너/,
-      text: "평소 자주 손이 가는 제품을 떠올리고, 사용감이나 사용 시간처럼 자주 쓰게 만든 요소를 제품 선택 기준으로 삼아보세요.",
-      experience: "꾸준히 사용하기 편했던 제품이 있어요.",
-      criterion: "평소 꾸준히 사용할 수 있는 사용감과 제형을 우선하기",
-    },
-    other: {
-      label: "반복되는 상황 살피기",
-      text: "변화가 느껴진 날의 부위와 상황을 짧게 남겨보세요. 바로 원인을 정하기 어려울 때는 비슷한 상황에서 반복되는지를 살펴볼 수 있어요.",
-      experience: "비슷한 상황에서 피부 변화가 반복된 적이 있어요.",
-      criterion: "피부 변화가 생긴 부위와 상황을 기록하기",
-    },
-  };
 
   // Curated comparisons matched on pairs of clues. These do not infer a skin type.
   const discoveries = [
@@ -214,22 +163,7 @@
       criterion: "시간이 지난 뒤에도 부담이 적은 사용감.",
     },
   ];
-  const opticalNotes = {
-    "makeup-removal": ["평소 사용한 메이크업이 어느 단계에서 지워지는지 살펴보세요.", "헹군 뒤 잔여감과 당김을 따로 살펴보세요."],
-    "cleansing-comfort": ["젤과 폼을 얼굴에 펴 바를 때의 차이를 살펴보세요.", "헹군 직후와 잠시 뒤의 당김을 비교해 보세요."],
-    "sunscreen-finish": ["단독으로 발랐을 때 마무리감과 차단 표시를 확인해 보세요.", "평소 쓰는 베이스를 올렸을 때 표현이 달라지는지 살펴보세요."],
-    "base-finish": ["매트와 광채 중 어떤 표현이 마음에 드는지 확인해 보세요.", "같은 제형이라도 볼과 이마에서 마무리가 어떻게 다른지 비교해 보세요."],
-    "wear-and-comfort": ["바를 때 느끼는 무게감과 끈적임을 살펴보세요.", "몇 시간 뒤에도 당김 없이 편안한지 살펴보세요."],
-    "zones-and-time": ["같은 시각에 볼과 이마처럼 서로 다른 부위를 비교해 보세요.", "같은 부위를 기준으로 바른 직후와 시간이 지난 뒤를 살펴보세요."],
-    "layers-and-application": ["제품 하나만 바른 날에도 밀림이 생기는지 살펴보세요.", "평소 쓰는 순서로 겹쳐 바를 때 어느 단계에서 밀리는지 살펴보세요."],
-    "formula-and-routine": ["바꾸기 전후에 어떤 제품이 달라졌는지 짚어보세요.", "사용량, 빈도, 함께 바른 제품에도 변화가 있었는지 살펴보세요."],
-    "texture-and-ingredients": ["발림과 마무리감에서 비슷하게 느낀 점을 살펴보세요.", "전성분표를 나란히 두고 공통 성분과 다른 성분을 확인해 보세요."],
-    "dryness-and-wear": ["바른 직후 발림과 촉촉함을 살펴보세요.", "몇 시간 뒤 편안함이 얼마나 남아 있는지 비교해 보세요."],
-    "shine-and-finish": ["바른 직후에 남는 유분감이나 끈적임을 살펴보세요.", "같은 부위가 오후에도 편안한지, 번들거림이 달라지는지 살펴보세요."],
-  };
-
   function prepareDiscovery() {
-    productSection.dispatchEvent(new Event("truvie:discovery-reset"));
     const input = concern.value.trim().replace(/\s+/g, " ");
     const observed = input.replace(/(?:당기|땅기|건조하|번들거리|끈적이)지\s*(?:않|없)[\p{L}]*/gu, "")
       .replace(/(?:당김|건조함|번들거림|유분|끈적임)(?:이|은|도)?\s*(?:없|아니)[\p{L}]*/gu, "");
@@ -243,54 +177,20 @@
       ["사용한 제형", /보습제|수분크림|크림|로션|앰플|세럼|에센스|선크림|젤|오일/g],
       ["사용감", /당김|당겨|당기|건조|푸석|번들|기름|유분|끈적|무거|무겁|흡수|밀림|따갑|따가/g],
     ];
-    discoveryEvidence.replaceChildren(...signals.flatMap(([label, pattern]) => {
-      const matches = [...new Set(observed.match(pattern) ?? [])].slice(0, 3);
-      if (!matches.length) return [];
-      const item = document.createElement("li");
-      item.textContent = `${label} · ${matches.join(", ")}`;
-      return [item];
-    }));
-    discoveryEvidence.hidden = !discovery || !discoveryEvidence.childElementCount;
-    recommendationHeld = /알레르기|두드러기|심하게\s*붓/.test(input);
-    discoveryRevealed = false;
-    perspective.classList.remove("is-discovered");
-    perspective.classList.toggle("has-discovery", Boolean(discovery));
-    perspectiveTitle.textContent = discovery?.title ?? "관점을 찾으려면 단서가 조금 더 필요해요.";
-    discoverySource.textContent = discovery?.clue ?? "불편함을 느낀 때나 사용한 제품처럼, 기억나는 상황을 덧붙여 보세요.";
-    if (recommendationHeld && !discovery) discoverySource.textContent = "입력한 알레르기 또는 반응과 관련해 화장품 안내를 보류했어요.";
-    [...discoveryConcepts.children].forEach((node, index) => {
-      node.textContent = discovery ? (index === 1 ? "·" : discovery.concepts[index]) : "";
+    evidence = signals.flatMap(([label, pattern]) => {
+      const matches = [...new Set(observed.match(pattern) ?? [])];
+      return matches.length ? [label + " · " + matches.slice(0, 3).join(", ")] : [];
     });
-    opticalControls.hidden = true;
-    opticalObservation.textContent = "";
-    delete productSection.dataset.opticalSide;
-    opticalButtons.forEach(button => button.setAttribute("aria-pressed", "false"));
-    discoveryResult.hidden = true;
-    revealDiscovery.hidden = !discovery;
-    discoverProducts.hidden = true;
-    retryDiscovery.hidden = Boolean(discovery);
-    deeperDiscovery.hidden = true;
+    recommendationHeld = /알레르기|두드러기|심하게\s*붓/.test(input);
   }
 
   function resetAnalysis() {
     if (!productSection.dataset.analysisState) return;
     delete productSection.dataset.analysisState;
-    delete productSection.dataset.opticalSide;
     delete window.truvieSkinAnalysis;
     discovery = undefined;
-    discoveryRevealed = false;
-    experiences.clear();
-    criteria.clear();
+    evidence = [];
     productSection.dispatchEvent(new Event("truvie:discovery-reset"));
-    perspective.hidden = true;
-    galleryIntro.hidden = false;
-    productSection.setAttribute("aria-labelledby", "gallery-intro-title");
-  }
-
-  function showDiscovery() {
-    galleryIntro.hidden = true;
-    perspective.hidden = false;
-    productSection.setAttribute("aria-labelledby", perspectiveTitle.id);
   }
 
   function selectedCategories() {
@@ -312,7 +212,9 @@
   function sizeConcern() {
     if (!concern.clientWidth) return;
     concernMeasure.value = concern.value || concern.placeholder;
-    concern.style.height = `${concernMeasure.scrollHeight + 1}px`;
+    const bounds = getComputedStyle(concern);
+    const borders = parseFloat(bounds.borderTopWidth) + parseFloat(bounds.borderBottomWidth);
+    concern.style.height = `${concernMeasure.scrollHeight + borders}px`;
   }
 
   function flip(button) {
@@ -323,66 +225,123 @@
 
   function show(view, heading) {
     intake.hidden = view !== intake;
-    explore.hidden = view !== explore;
     processing.hidden = view !== processing;
     studio.setAttribute("aria-labelledby", heading.id);
     heading.focus({ preventScroll: true });
-    const top = studio.getBoundingClientRect().top;
-    if (top < -2 || top > 2) studio.scrollIntoView({ behavior: "instant" });
   }
 
-  function setTopic(id) {
-    activeTopic = id;
-    const topic = topics[id];
-    for (const button of topicList.children) button.setAttribute("aria-pressed", String(button.dataset.topic === id));
-    find(".studio-topic h3").textContent = topic.label;
-    find(".studio-topic p").textContent = topic.text;
-    observation.textContent = topic.experience;
-    observation.setAttribute("aria-pressed", String(experiences.has(id)));
-    save.setAttribute("aria-pressed", String(criteria.has(id)));
+  async function arriveAtRecommendations() {
+    const bounds = studio.getBoundingClientRect();
+    if (bounds.top >= innerHeight || bounds.bottom <= 0) return;
+    productSection.classList.remove("is-curating-entry");
+    const heading = document.getElementById(productSection.getAttribute("aria-labelledby"));
+    await window.truvieVisitSection(productSection, { focus: heading ?? productSection });
   }
 
-  function prepareTopics() {
-    const matched = Object.keys(topics).filter(id => topics[id].keywords?.test(concern.value));
-    const chosen = selectedCategories().map(button => button.dataset.topic);
-    const priority = new Set([...matched, ...chosen]);
-    if (!priority.size) priority.add("other");
-    const order = [...new Set([...priority, ...Object.keys(topics)])];
-    topicList.replaceChildren(...order.map(id => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.topic = id;
-      button.textContent = topics[id].label;
-      button.addEventListener("click", () => setTopic(id));
-      return button;
-    }));
-    setTopic(order[0]);
+  const deskEase = "cubic-bezier(.3, .68, .32, 1)";
+  let deskAnimation;
+  let deskFrame;
+
+  function paintDeskEntry(progress) {
+    studio.dispatchEvent(new CustomEvent("truvie:desk-approach", { detail: progress }));
   }
 
-  function visit(target, behavior) {
-    if (location.hash !== "#" + target.id) history.pushState(null, "", "#" + target.id);
-    target.scrollIntoView({ behavior });
-    target.focus({ preventScroll: true });
+  function clearDeskEntry() {
+    studio.classList.remove("studio-content-pending", "is-desk-arriving", "is-desk-preview");
+    studio.dispatchEvent(new CustomEvent("truvie:desk-approach", { detail: null }));
   }
+
+  function revealIntake() {
+    return [
+      [find("#studio-title"), 800, 20],
+      [find(".studio-desk-note"), 1390, 0],
+      [find(".studio-actions"), 1640, 0],
+    ].map(([node, delay, distance], index) => node.animate([
+      { opacity: 0, translate: `-${distance}px 0` },
+      { opacity: 1, translate: "0 0" },
+    ], { delay, duration: index === 0 ? 900 : 700, easing: deskEase, fill: "backwards" }));
+  }
+
+  function previewDesk() {
+    if (!entering && !deskAnimation && !intake.hidden && !reducedMotion.matches && !intake.contains(document.activeElement)) {
+      studio.classList.add("is-desk-preview");
+    }
+  }
+
+  studio.addEventListener("truvie:section-enter", () => {
+    if (entering || intake.hidden || reducedMotion.matches || intake.contains(document.activeElement)) {
+      studio.classList.remove("is-desk-preview");
+      return;
+    }
+    studio.classList.add("studio-content-pending", "is-desk-arriving");
+    studio.classList.remove("is-desk-preview");
+    paintDeskEntry(0);
+    const duration = 1550;
+    const started = performance.now();
+    deskAnimation = [];
+    function advance(now) {
+      const progress = Math.min(1, (now - started) / duration);
+      paintDeskEntry(progress);
+      if (progress < 1) deskFrame = requestAnimationFrame(advance);
+      else {
+        const effects = revealIntake();
+        deskAnimation = effects;
+        studio.classList.remove("studio-content-pending");
+        Promise.allSettled(effects.map(effect => effect.finished)).then(() => {
+          if (deskAnimation !== effects) return;
+          deskAnimation = undefined;
+          clearDeskEntry();
+        });
+      }
+    }
+    deskFrame = requestAnimationFrame(advance);
+  });
+
+  function abortPassiveDesk() {
+    if (!deskAnimation) return;
+    deskAnimation.forEach(effect => effect.cancel());
+    deskAnimation = undefined;
+    cancelAnimationFrame(deskFrame);
+    clearDeskEntry();
+  }
+
+  studio.addEventListener("truvie:section-leave", () => {
+    abortPassiveDesk();
+    previewDesk();
+  });
+  studio.addEventListener("focusin", event => {
+    if (intake.contains(event.target)) {
+      abortPassiveDesk();
+      studio.classList.remove("is-desk-preview");
+    }
+  });
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) {
+      abortPassiveDesk();
+      studio.classList.remove("is-desk-preview");
+    }
+  });
+  previewDesk();
 
   entry.addEventListener("click", async event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (entering) return;
     intake.hidden = false;
-    explore.hidden = true;
     processing.hidden = true;
     studio.setAttribute("aria-labelledby", "studio-title");
     syncStart();
     if (reducedMotion.matches) {
-      visit(studio, "instant");
+      window.truvieVisitSection(studio, { animate: false });
       return;
     }
 
     const source = entry.closest(".perspective").querySelector(".concern-frame");
     const sourceLayers = [source, ...source.querySelectorAll(".concern-frame-layer")];
     const sourceContent = [...source.querySelectorAll(".concern-details, .concern-process")];
+    abortPassiveDesk();
     entering = true;
+    studio.classList.remove("is-desk-preview");
     const shell = document.createElement("div");
     shell.className = "studio-expansion";
     shell.setAttribute("aria-hidden", "true");
@@ -391,14 +350,14 @@
     curtain.style.backgroundColor = getComputedStyle(studio).backgroundColor;
     shell.append(curtain);
     document.body.append(shell);
-    studio.inert = true;
-    studio.classList.add("studio-content-pending");
-    const fromScroll = window.scrollY;
-    const toScroll = fromScroll + studio.getBoundingClientRect().top;
+    studio.classList.add("studio-content-pending", "is-desk-arriving");
+    paintDeskEntry(0);
+    let switched = false;
     const viewport = document.documentElement;
     const easing = "cubic-bezier(.3, .68, .32, 1)";
     const sourceAnimations = [];
     let frame;
+    const controls = new AbortController();
     try {
       sourceLayers.forEach((layer, index) => {
         const rect = layer.getBoundingClientRect();
@@ -424,7 +383,7 @@
           { transform: "translate(0, 0) scale(1)", opacity: 0 },
           { transform: `translate(${aimX * .42}px, ${aimY * .42}px) scale(1.12)`, opacity: 1, offset: .23 },
           { transform: `translate(${aimX}px, ${aimY}px) scale(${scale})`, opacity: 0 },
-        ], { duration: 1350, delay: 95 + index * 85, easing: "cubic-bezier(.45, .03, .34, 1)", fill: "both" });
+        ], { duration: 1100, delay: 95 + index * 85, easing: "cubic-bezier(.45, .03, .34, 1)", fill: "both" });
       });
       for (const node of sourceContent) {
         sourceAnimations.push(node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing, fill: "forwards" }));
@@ -434,48 +393,46 @@
       const expansion = curtain.animate([
         { opacity: 0 },
         { opacity: 0, offset: .29 },
-        { opacity: .38, offset: .56 },
-        { opacity: .12, offset: .81 },
+        { opacity: 1, offset: .44 },
+        { opacity: 1, offset: .48 },
+        { opacity: 0, offset: .77 },
         { opacity: 0 },
       ], { duration, fill: "both" });
+      const interrupt = () => expansion.cancel();
+      for (const type of ["wheel", "touchmove", "pointerdown", "popstate"]) {
+        window.addEventListener(type, interrupt, { passive: true, signal: controls.signal });
+      }
+      window.addEventListener("keydown", event => {
+        if ([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) interrupt();
+      }, { signal: controls.signal });
       const followExpansion = () => {
         const time = Math.min(1, Number(expansion.currentTime ?? 0) / duration);
-        const travel = Math.min(1, Math.max(0, (time - .19) / .72));
-        const eased = travel * travel * (3 - 2 * travel);
-        window.scrollTo({ top: fromScroll + (toScroll - fromScroll) * eased, behavior: "instant" });
+        if (time >= .45 && !switched) {
+          switched = true;
+          window.truvieVisitSection(studio, { animate: false });
+        }
+        if (switched) paintDeskEntry(Math.min(1, (time - .45) / .55));
         if (time < 1) frame = requestAnimationFrame(followExpansion);
       };
       frame = requestAnimationFrame(followExpansion);
-      await expansion.finished;
+      const completed = await expansion.finished.then(() => true, () => false);
+      if (!completed) return;
       cancelAnimationFrame(frame);
-      studio.scrollIntoView({ behavior: "instant" });
-      const reveals = [
-        [find("#studio-title"), 120, 20],
-        [find(".studio-invitation p"), 300, 20],
-        [find(".studio-desk-note"), 470],
-        [find(".studio-category-hint"), 590],
-        ...categories.map((button, index) => [button, 675 + index * 64]),
-        [find(".studio-writing-field"), 980],
-        [find(".studio-actions"), 1250],
-      ].map(([node, delay, distance]) => node.animate([
-        distance
-          ? { opacity: 0, transform: `translateX(-${distance}px)` }
-          : { opacity: 0 },
-        distance
-          ? { opacity: 1, transform: "translateX(0)" }
-          : { opacity: 1 },
-      ], { delay, duration: distance ? 670 : 620, easing, fill: "backwards" }));
+      if (!switched) window.truvieVisitSection(studio, { animate: false });
+      paintDeskEntry(1);
+      studio.inert = false;
+      const reveals = revealIntake();
       studio.classList.remove("studio-content-pending");
       shell.remove();
       await Promise.allSettled(reveals.map(animation => animation.finished));
     } finally {
+      controls.abort();
       cancelAnimationFrame(frame);
       shell.remove();
       for (const animation of sourceAnimations) animation.cancel();
-      studio.classList.remove("studio-content-pending");
+      clearDeskEntry();
       studio.inert = false;
       entering = false;
-      visit(studio, "instant");
     }
   });
 
@@ -515,7 +472,7 @@
   window.addEventListener("blur", clearProximity);
 
   for (const button of categories) {
-    button.insertAdjacentHTML("beforeend", '<svg class="studio-category-trace" aria-hidden="true" focusable="false" viewBox="0 0 106 44" preserveAspectRatio="none"><rect x="1" y="1" width="104" height="42" rx="21" pathLength="100" /></svg>');
+    button.insertAdjacentHTML("beforeend", '<svg class="studio-category-trace" aria-hidden="true" focusable="false" viewBox="0 0 106 44" preserveAspectRatio="none"><rect x="1" y="1" width="104" height="42" pathLength="100" /></svg>');
     button.addEventListener("click", () => {
       flip(button);
       resetAnalysis();
@@ -546,49 +503,54 @@
     productSection.dataset.analysisState = "processing";
     studio.classList.add("is-reviewing");
     try {
-      perspective.hidden = true;
-      productSection.querySelector(".gallery-results").hidden = true;
-      productSection.setAttribute("aria-labelledby", galleryIntro.hidden ? "promise-title" : "gallery-intro-title");
-      prepareTopics();
-      prepareDiscovery();
       find(".studio-criteria-layers").replaceChildren();
-      if (!reducedMotion.matches) {
-        start.classList.add("is-focusing");
-        const settle = intake.animate([
-          { opacity: 1, transform: "translateY(0)", offset: .35 },
-          { opacity: 0, transform: "translateY(-8px)" },
-        ], { duration: 420, easing: "ease-in-out" });
-        await settle.finished;
-      }
+      start.classList.add("is-focusing");
 
-      processingTitle.textContent = "입력한 피부 고민을 살펴보고 있어요.";
-      if (!concern.value.trim()) processingTitle.textContent = "선택한 관심 주제를 살펴보고 있어요.";
+      processingTitle.textContent = concern.value.trim()
+        ? "입력한 피부 고민을 살펴보고 있어요."
+        : "선택한 관심 주제를 살펴보고 있어요.";
       processing.classList.add("studio-review");
       show(processing, processingTitle);
-      const optics = processing.querySelector(".studio-optics");
-      const animations = optics.getAnimations({ subtree: true });
-      const scan = optics.querySelector("b").getAnimations()[0];
-      if (scan) {
-        await Promise.allSettled([scan.finished]);
-        processingTitle.textContent = "제품을 비교할 관점을 정리하고 있어요.";
-        productSection.scrollIntoView({ behavior: "smooth" });
-      }
-      await Promise.allSettled(animations.map(animation => animation.finished));
 
-      productSection.dataset.analysisState = discovery ? "success" : "insufficient";
-      showDiscovery();
-      visit(productSection, reducedMotion.matches ? "instant" : "smooth");
-      perspectiveTitle.focus({ preventScroll: true });
+      const readConcern = reducedMotion.matches
+        ? Promise.resolve()
+        : Promise.allSettled([processingTitle.animate([{ opacity: 0 }, { opacity: 1 }],
+          { duration: 600, easing: "ease-out" }).finished, pause(600 + reviewHold)]);
+      prepareDiscovery();
+      await readConcern;
+      if (productSection.dataset.analysisState !== "processing") return;
+      const analysis = discoveryCriteria();
+      let products = [];
+
+      if (discovery && !recommendationHeld && !discovery.requiresObservation) {
+        let selection;
+        const detail = { criteria: analysis, respondWith(work) { selection = work; } };
+        if (!reducedMotion.matches) {
+          const fadeOut = processingTitle.animate([{ opacity: 1 }, { opacity: 0 }],
+            { duration: 250, easing: "ease-in", fill: "forwards" });
+          await fadeOut.finished;
+          processingTitle.textContent = "나에게 맞는 화장품을 찾고 있어요.";
+          fadeOut.cancel();
+        }
+        productSection.dispatchEvent(new CustomEvent("truvie:prepare-products", { detail }));
+        const readProducts = reducedMotion.matches
+          ? Promise.resolve()
+          : Promise.allSettled([processingTitle.animate([{ opacity: 0 }, { opacity: 1 }],
+            { duration: 250, easing: "ease-out" }).finished, pause(250 + reviewHold)]);
+        [products] = await Promise.all([selection, readProducts]);
+      }
+
+      if (productSection.dataset.analysisState !== "processing") return;
+      window.truvieSkinAnalysis = analysis;
+      const message = recommendationHeld
+        ? "입력한 알레르기나 피부 반응을 고려해 화장품 추천을 보류했어요."
+        : !discovery ? "어떤 제품을 사용했는지, 언제 어떤 느낌이 들었는지 알려주면 비교 기준을 찾을 수 있어요."
+        : discovery.requiresObservation ? discovery.explanation
+        : products === null ? "추천 제품을 불러오지 못했어요. 작성한 내용은 그대로 있어요."
+        : "이 기준에 맞는 추천 제품을 찾지 못했어요.";
+      await showRecommendations(analysis, products, message);
     } catch {
-      productSection.dataset.analysisState = "error";
-      perspective.classList.remove("has-discovery", "is-discovered");
-      perspectiveTitle.textContent = "피부 고민을 살펴보는 중 문제가 생겼어요.";
-      discoverySource.textContent = "작성한 내용은 그대로 있어요. 돌아가서 다시 탐색해 주세요.";
-      for (const node of [opticalControls, discoveryEvidence, discoveryResult, revealDiscovery, discoverProducts, deeperDiscovery]) node.hidden = true;
-      retryDiscovery.hidden = false;
-      showDiscovery();
-      visit(productSection, reducedMotion.matches ? "instant" : "smooth");
-      perspectiveTitle.focus({ preventScroll: true });
+      await showRecommendations(discoveryCriteria(), [], "피부 고민을 살펴보는 중 문제가 생겼어요. 작성한 내용은 그대로 있어요.");
     } finally {
       start.classList.remove("is-focusing");
       studio.classList.remove("is-reviewing");
@@ -599,118 +561,54 @@
       starting = false;
     }
   });
-  revealDiscovery.addEventListener("click", () => {
-    if (!discovery || discoveryRevealed) return;
-    discoveryRevealed = true;
-    opticalControls.hidden = false;
-    opticalObservation.textContent = discovery.prompt;
-    discoveryConcepts.children[1].textContent = discovery.concepts[1];
-    const needsObservation = discovery.requiresObservation;
-    discoverySource.textContent = recommendationHeld
-      ? "입력한 알레르기 또는 반응과 관련해 화장품 안내를 보류했어요."
-      : discovery.explanation;
-    discoveryResult.querySelector(".discovery-criterion").textContent = discovery.criterion;
-    discoveryResult.hidden = false;
-    revealDiscovery.hidden = true;
-    discoverProducts.hidden = recommendationHeld || needsObservation;
-    retryDiscovery.hidden = !recommendationHeld;
-    deeperDiscovery.hidden = recommendationHeld;
-    perspective.classList.add("is-discovered");
-    perspectiveTitle.focus({ preventScroll: true });
-  });
-  opticalButtons.forEach((button, index) => button.addEventListener("click", () => {
-    if (!discovery || !discoveryRevealed) return;
-    opticalButtons.forEach((item, position) => item.setAttribute("aria-pressed", String(position === index)));
-    productSection.dataset.opticalSide = index === 0 ? "left" : "right";
-    opticalObservation.textContent = opticalNotes[discovery.id][index];
-  }));
-  discoverProducts.addEventListener("click", () => {
-    if (!discovery || !discoveryRevealed || recommendationHeld || discoverProducts.hidden) return;
-    const label = discovery.criterion;
-    const selection = { id: discovery.id, sampleId: discovery.sampleId, label };
-    const evidence = [...discoveryEvidence.children].map(item => item.textContent);
-    const discoveredPerspective = { id: discovery.id, title: discovery.title, lens: discovery.concepts.join(" "), criterion: label, evidence };
-    const saved = [...criteria].map(id => ({ id, label: topics[id].criterion }));
-    const result = buildResults([selection, ...saved], discoveredPerspective);
-    window.truvieSkinAnalysis = result;
-    productSection.dispatchEvent(new CustomEvent("truvie:discover-products", { detail: result }));
-  });
-  deeperDiscovery.addEventListener("click", () => {
-    if (starting || !discoveryRevealed || recommendationHeld) return;
-    visit(studio, reducedMotion.matches ? "instant" : "smooth");
-    show(explore, find("#studio-explore-title"));
-  });
-  retryDiscovery.addEventListener("click", event => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    visit(studio, reducedMotion.matches ? "instant" : "smooth");
-    concern.focus({ preventScroll: true });
-  });
-  find(".studio-back").addEventListener("click", () => show(intake, find("#studio-title")));
-  observation.addEventListener("click", () => {
-    if (flip(observation)) experiences.add(activeTopic);
-    else experiences.delete(activeTopic);
-  });
-  save.addEventListener("click", () => {
-    if (flip(save)) criteria.add(activeTopic);
-    else criteria.delete(activeTopic);
-  });
-  function buildResults(selected, discoveredPerspective = null) {
+  function discoveryCriteria() {
+    const selected = discovery ? [{ id: discovery.id, sampleId: discovery.sampleId, label: discovery.criterion }] : [];
     return {
       version: 4,
       status: "criteria-summary",
       interestCategories: selectedCategories().map(button => ({ id: button.dataset.topic, label: button.textContent })),
       concern: concern.value.trim(),
-      confirmedExperiences: [...experiences].map(id => ({ id, label: topics[id].experience })),
-      discoveredPerspective,
-      productSelectionCriteria: {
-        mode: selected.length ? "criterion-guided" : "general-browsing",
-        selected,
-      },
+      confirmedExperiences: [],
+      discoveredPerspective: discovery ? {
+        id: discovery.id, title: discovery.title, lens: discovery.concepts.join(" "),
+        criterion: discovery.criterion, evidence,
+      } : null,
+      productSelectionCriteria: { mode: selected.length ? "criterion-guided" : "general-browsing", selected },
     };
   }
 
-  find(".studio-finish").addEventListener("click", async () => {
-    if (finishing || recommendationHeld) return;
-    finishing = true;
-    const selected = [...criteria].map(id => ({ id, label: topics[id].criterion }));
-    const result = buildResults(selected);
-    if (!reducedMotion.matches) {
-      const exit = explore.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-6px)" }], 180);
-      await exit.finished;
-    }
-    const fragments = selected.length ? selected.map(item => item.label) : result.interestCategories.map(item => item.label);
-    find(".studio-criteria-layers").replaceChildren(...fragments.map(label => {
-      const fragment = document.createElement("span");
-      fragment.textContent = label;
-      return fragment;
+  async function showRecommendations(analysis, products, message) {
+    const effects = !reducedMotion.matches;
+    if (effects) productSection.classList.add("is-curating-entry");
+    productSection.dispatchEvent(new CustomEvent("truvie:show-recommendations", {
+      detail: { analysis, products, message },
     }));
-    processingTitle.textContent = "탐색 기준을 정리하고 있어요.";
-    show(processing, processingTitle);
-    if (!reducedMotion.matches) await new Promise(resolve => setTimeout(resolve, 900));
-    processing.hidden = true;
-    explore.hidden = false;
-    studio.setAttribute("aria-labelledby", "studio-explore-title");
-    showDiscovery();
-    visit(productSection, reducedMotion.matches ? "instant" : "smooth");
-    perspectiveTitle.focus({ preventScroll: true });
-    finishing = false;
-  });
+    try {
+      await arriveAtRecommendations();
+    } finally {
+      if (effects && productSection.dataset.showcase === "verified") {
+        productSection.classList.add("is-entering-showcase");
+        productSection.classList.remove("is-reentering-gallery");
+      }
+      productSection.classList.remove("is-curating-entry");
+      if (document.activeElement === productSection) recommendationHeading.focus({ preventScroll: true });
+    }
+  }
+
   galleryIntro.querySelector(".gallery-intro-cta").addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    visit(studio, reducedMotion.matches ? "instant" : "smooth");
-    concern.focus({ preventScroll: true });
+    window.truvieVisitSection(studio);
   });
-  if (!reducedMotion.matches && "IntersectionObserver" in window) {
-    galleryIntro.classList.add("is-awaiting-view");
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      galleryIntro.classList.replace("is-awaiting-view", "is-entering-view");
-      observer.disconnect();
-    }, { threshold: .25 });
-    observer.observe(galleryIntro);
-  }
+  productSection.addEventListener("truvie:section-enter", () => {
+    if (reducedMotion.matches) return;
+    if (!galleryIntro.hidden) galleryIntro.classList.add("is-entering-view");
+    else if (!productSection.classList.contains("is-entering-showcase")) productSection.classList.add("is-reentering-gallery");
+  });
+  productSection.addEventListener("truvie:section-leave", () => {
+    galleryIntro.classList.remove("is-entering-view");
+    productSection.classList.remove("is-reentering-gallery", "is-entering-showcase");
+  });
   syncPlaceholder();
   syncStart();
 })();

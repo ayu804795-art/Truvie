@@ -1,5 +1,6 @@
 const hero = document.querySelector(".hero");
 const header = document.querySelector(".site-header");
+const footer = document.querySelector(".site-footer");
 const story = document.querySelector(".brand-story");
 const question = story.querySelector(".perspective");
 const connection = story.querySelector(".experience");
@@ -36,10 +37,12 @@ let ctaEffect;
 let ctaApproachPulse;
 let ctaWithinReach;
 let ctaMouseInput = false;
+let ctaClickFlash;
 const concernRows = concernButtons.map(button => button.parentElement);
 const concernHover = matchMedia("(any-hover: hover) and (any-pointer: fine)");
 const desktopConcernMotion = matchMedia("(min-width: 1024px) and (pointer: fine)");
 const concernReach = 100;
+const ctaReach = 120;
 let concernPointer;
 let proximityRow = -1;
 let proximityFrame = 0;
@@ -191,26 +194,26 @@ function updateCTAProximity(inView, pointerInSection) {
     }
   }
 
-  const near = distance < concernReach;
+  const near = distance < ctaReach;
   const hovering = distance === 0 && concernCTA.matches(":hover");
-  const strength = hovering ? 1 : .72 * Math.pow(Math.max(0, 1 - distance / concernReach), 1.25);
+  const strength = hovering ? 1 : .82 * Math.sqrt(Math.max(0, 1 - distance / ctaReach));
   concernCTA.style.setProperty("--cta-pointer-glow", strength);
   concernCTA.classList.toggle("is-cta-near", near);
   concernCTA.classList.toggle("is-cta-hovered", hovering);
 
   if (near) {
-    if (ctaWithinReach === false && !reducedMotion.matches) {
+    if (ctaWithinReach !== true && !reducedMotion.matches) {
       ctaApproachPulse = concernCTA.animate([
         { "--cta-approach-pulse": 0 },
         { "--cta-approach-pulse": 1, offset: .3 },
         { "--cta-approach-pulse": 0 },
-      ], { duration: 600, easing: "ease-in-out" });
+      ], { duration: 520, easing: "ease-out" });
     }
     ctaWithinReach = true;
   } else {
     ctaApproachPulse?.cancel();
     ctaApproachPulse = undefined;
-    if (distance >= concernReach + 8 || ctaWithinReach === undefined) ctaWithinReach = false;
+    if (distance >= ctaReach + 8 || ctaWithinReach === undefined) ctaWithinReach = false;
   }
 }
 
@@ -219,19 +222,9 @@ function enableCTAProximity() {
   scheduleConcernProximity();
 }
 
-function revealDesktopCTA() {
-  if (window.innerWidth < 1024) return;
-  const button = concernCTA.getBoundingClientRect();
-  const selectedCard = concernButtons[selectedConcern].getBoundingClientRect();
-  const viewportBottom = window.innerHeight;
-  const hiddenHeight = button.bottom + 16 - viewportBottom;
-  if (hiddenHeight <= 0 || button.top > viewportBottom + 160 ||
-      selectedCard.bottom <= 0 || selectedCard.top >= viewportBottom) return;
-  window.scrollBy({ top: hiddenHeight, behavior: reducedMotion.matches ? "instant" : "smooth" });
-}
-
 async function activateCTA(selection, quicker) {
-  concernAction.classList.add("is-connector-visible");
+  concernAction.classList.add("is-connector-visible", "is-illuminated");
+  enableCTAProximity();
   if (!reducedMotion.matches) {
     const tail = ctaLight.offsetHeight;
     const travel = ctaLight.parentElement.clientHeight;
@@ -243,12 +236,7 @@ async function activateCTA(selection, quicker) {
     if (selection !== concernSelection) return;
   }
 
-  concernAction.classList.add("is-illuminated");
-  revealDesktopCTA();
-  if (reducedMotion.matches) {
-    enableCTAProximity();
-    return;
-  }
+  if (reducedMotion.matches) return;
   concernAction.classList.add("is-activating-corners");
   ctaEffect = concernCTA.animate([
     { "--concern-corner-energy": 0 },
@@ -258,7 +246,6 @@ async function activateCTA(selection, quicker) {
   await ctaEffect.finished.catch(() => {});
   if (selection === concernSelection) {
     cancelCTAEffect();
-    enableCTAProximity();
   }
 }
 
@@ -266,6 +253,13 @@ concernCTA.addEventListener("click", event => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   cancelCTAEffect();
   resetCTAProximity();
+  ctaClickFlash?.cancel();
+  if (reducedMotion.matches) return;
+  ctaClickFlash = concernCTA.animate([
+    { "--cta-click-energy": .45 },
+    { "--cta-click-energy": 1, offset: .17 },
+    { "--cta-click-energy": 0 },
+  ], { duration: 520, easing: "ease-out" });
 });
 
 new ResizeObserver(positionGridLights).observe(concernGrid);
@@ -479,8 +473,9 @@ concernButtons.forEach((button, index) => {
     }
     const path = concernPaths[selectedConcern];
     lightConcernConnection(path);
-    const gridLight = path && gridConnectionAnimation?.finished.catch(() => {});
     if (path) {
+      // Flush the selected stroke's transition before waiting for the line to reach the answer.
+      void getComputedStyle(path).strokeDashoffset;
       await Promise.allSettled(path.getAnimations().map(animation => animation.finished));
       if (selection !== concernSelection) return;
     }
@@ -500,9 +495,9 @@ concernButtons.forEach((button, index) => {
       if (path) {
         concernFrameGlow = concernFrame.animate([
           { opacity: 0, "--concern-frame-energy": 0 },
-          { opacity: .8, "--concern-frame-energy": 1, offset: .45 },
+          { opacity: .86, "--concern-frame-energy": 1, offset: .42 },
           { opacity: 1, "--concern-frame-energy": 0 },
-        ], { duration: 620, easing: "ease-in-out" });
+        ], { duration: 740, easing: "ease-out" });
       }
       concernLayerAnimations = concernLayers.map((layer, index) => layer.animate([
         { transform: "translate(0, 0)" },
@@ -512,8 +507,7 @@ concernButtons.forEach((button, index) => {
     }
     const diagram = concernAnalysis.morph(activeDetail, reducedMotion.matches);
     if (!path) return;
-    const answer = concernFrame.getAnimations({ subtree: true });
-    await Promise.allSettled([diagram, gridLight, ...answer.map(animation => animation.finished)]);
+    await Promise.allSettled([diagram, concernFrameGlow?.finished, ...concernLayerAnimations.map(animation => animation.finished)]);
     if (selection === concernSelection) activateCTA(selection, quicker);
   });
 });
@@ -528,66 +522,54 @@ reducedMotion.addEventListener("change", () => {
   cancelCTAEffect();
 });
 
-if (!reducedMotion.matches) {
-  const questionHeading = question.querySelector(".question-heading");
-  const roomCanvas = question.querySelector(".concern-room");
-  const showcase = document.getElementById("section-02");
-  question.classList.add("is-awaiting-entry");
-  function revealQuestionWhenVisible() {
-    if (reducedMotion.matches || hero.classList.contains("is-portal-active")) return;
-    const previousRoom = showcase.getBoundingClientRect();
-    const bounds = question.getBoundingClientRect();
-    const readingLine = window.innerHeight * .48;
-    const backInShowcase = previousRoom.top <= readingLine && previousRoom.bottom >= window.innerHeight * .75;
-    if (backInShowcase || bounds.bottom <= 0) {
-      if (question.classList.contains("is-entering") || question.classList.contains("is-room-opening")) {
-        question.classList.remove("is-entering", "is-room-opening", "is-room-open", "is-portal-entry");
-        question.dispatchEvent(new Event("truvie:scroll-room-reset"));
-      }
-      question.style.removeProperty("--entry-offset");
-      question.classList.add("is-scroll-room-entry", "is-awaiting-entry");
-      return;
-    }
-    if (!question.classList.contains("is-awaiting-entry")) return;
-    const heading = questionHeading.getBoundingClientRect();
-    const visibleHeight = Math.min(heading.bottom, window.innerHeight) - Math.max(heading.top, 0);
-    if (question.classList.contains("is-scroll-room-entry") && !question.classList.contains("is-portal-entry")) {
-      const roomVisible = Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0);
-      if (roomVisible >= window.innerHeight * .12) question.classList.add("is-room-opening");
-      if (!question.classList.contains("is-room-open") || visibleHeight < heading.height * .35) return;
-    }
-    if (visibleHeight < heading.height * .35 && heading.bottom > 0) return;
-
-    question.classList.replace("is-awaiting-entry", "is-entering");
+hero.addEventListener("truvie:section-enter", event => {
+  if (event.detail.from && !reducedMotion.matches && !hero.classList.contains("is-portal-active")) {
+    hero.classList.add("is-reentering");
   }
-  roomCanvas.addEventListener("animationend", event => {
-    if (event.animationName !== "concern-room-door") return;
-    question.classList.add("is-room-open");
-    revealQuestionWhenVisible();
-  });
-  reducedMotion.addEventListener("change", () => {
-    if (!reducedMotion.matches) return;
-    question.classList.remove("is-awaiting-entry", "is-room-opening", "is-room-open");
-  });
-  const questionEntry = new IntersectionObserver(revealQuestionWhenVisible, { threshold: .35 });
-  questionEntry.observe(questionHeading);
-  window.addEventListener("scroll", revealQuestionWhenVisible, { passive: true });
-  requestAnimationFrame(revealQuestionWhenVisible);
-  hero.addEventListener("truvie:portal-end", () => requestAnimationFrame(revealQuestionWhenVisible));
+});
+hero.addEventListener("truvie:section-leave", () => hero.classList.remove("is-reentering"));
+
+let roomActive = false;
+let roomRevealTimer;
+function syncConcernEntry() {
+  if (hero.classList.contains("is-portal-active") || question.classList.contains("is-portal-entry")) return;
+  const { top, bottom, height } = question.getBoundingClientRect();
+  const visible = Math.max(0, Math.min(bottom, innerHeight) - Math.max(top, 0));
+  const travel = clamp(visible / (Math.min(height, innerHeight) * .62 || 1));
+  if (visible === 0) question.classList.remove("is-entering");
+  const opening = reducedMotion.matches ? 1 : travel * travel * (3 - 2 * travel);
+  question.style.setProperty("--room-opening", opening);
+  const awaiting = !reducedMotion.matches && !question.classList.contains("is-entering");
+  question.classList.toggle("is-awaiting-entry", awaiting);
+
+  const atReadingLine = top <= innerHeight * .5 && bottom > innerHeight * .5;
+  if (!awaiting || (!roomActive && !atReadingLine) || travel < 1) {
+    clearTimeout(roomRevealTimer);
+    roomRevealTimer = undefined;
+  } else {
+    roomRevealTimer ??= setTimeout(() => {
+      roomRevealTimer = undefined;
+      question.classList.remove("is-awaiting-entry");
+      question.classList.add("is-scroll-room-entry", "is-entering");
+    }, 1800);
+  }
 }
 
-function navigateToSection(event) {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-      event.shiftKey || event.altKey) return;
-
-  event.preventDefault();
-  if (location.hash !== event.currentTarget.hash) history.pushState(null, "", event.currentTarget.hash);
-  const section = document.getElementById(event.currentTarget.hash.slice(1));
-  section.focus({ preventScroll: true });
-  section.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
-}
-
-headerLinks.forEach(link => link.addEventListener("click", navigateToSection));
+question.addEventListener("truvie:section-enter", () => {
+  roomActive = true;
+  syncConcernEntry();
+});
+question.addEventListener("truvie:section-leave", () => {
+  roomActive = false;
+  clearTimeout(roomRevealTimer);
+  roomRevealTimer = undefined;
+  if (hero.classList.contains("is-portal-active")) return;
+  question.classList.remove("is-entering", "is-portal-entry");
+  question.style.removeProperty("--entry-offset");
+  syncConcernEntry();
+});
+reducedMotion.addEventListener("change", syncConcernEntry);
+syncConcernEntry();
 
 function updateCurrentHeaderLink() {
   const readingLine = Math.min(90, window.innerHeight / 2);
@@ -645,8 +627,11 @@ function render() {
   backToTop.disabled = !showBackToTop;
   const readProgress = scrollRange > 0 ? clamp(scrollTop / scrollRange) : 0;
   backToTop.style.setProperty("--read-progress", `${readProgress * 100}%`);
+  const footerClearance = Math.max(0, scroller.clientHeight - footer.getBoundingClientRect().top + 8);
+  backToTop.style.setProperty("--footer-clearance", `${footerClearance}px`);
   header.classList.toggle("is-compact", scrollTop > 65);
   updateCurrentHeaderLink();
+  syncConcernEntry();
   if (!storyViewport.matches) return;
 
   const width = art.clientWidth;
@@ -685,7 +670,7 @@ window.addEventListener("resize", scheduleRender);
 window.addEventListener("pageshow", scheduleRender);
 new ResizeObserver(scheduleRender).observe(document.body);
 backToTop.addEventListener("click", () => {
-  window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "instant" : "smooth" });
+  window.truvieVisitSection(hero, { hash: "#top" });
 });
 storyViewport.addEventListener("change", syncStoryMotion);
 document.fonts.ready.then(scheduleRender);
@@ -832,10 +817,10 @@ function startLoader() {
   const lineDuration = parseFloat(loaderStyle.getPropertyValue("--loader-line-duration"));
   const stepDuration = parseFloat(loaderStyle.getPropertyValue("--loader-step-duration"));
   const stepSequenceDuration = stepDuration * 3;
-  const analysisDelay = lineDuration * 2 + stepSequenceDuration;
-  const minimumIntro = (returning ? 1350 : 1650) + stepSequenceDuration;
-  const maximumIntro = (returning ? 1900 : 2200) + stepSequenceDuration;
-  const revealTimeout = returning ? 1570 : 1790;
+  const analysisDelay = lineDuration + 300 + stepSequenceDuration;
+  const minimumIntro = analysisDelay + (returning ? 250 : 450);
+  const maximumIntro = minimumIntro + 550;
+  const revealTimeout = 1600;
   document.body.classList.toggle("is-quick-intro", returning);
   const startedAt = performance.now();
   const preload = document.querySelector('link[rel="preload"][as="image"]');

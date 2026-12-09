@@ -92,9 +92,9 @@ body.has-ring-cursor, body.has-ring-cursor * { cursor: none; }
 }
 
 .site-loader {
-  --loader-line-duration: 340ms;
-  --loader-step-duration: 150ms;
-  --loader-question-duration: calc(2 * var(--loader-line-duration));
+  --loader-line-duration: 900ms;
+  --loader-step-duration: 250ms;
+  --loader-question-duration: calc(var(--loader-line-duration) + 300ms);
   position: fixed;
   isolation: isolate;
   inset: 0;
@@ -162,7 +162,7 @@ body.has-ring-cursor, body.has-ring-cursor * { cursor: none; }
     animation: loader-line-reveal var(--loader-line-duration) ease-out both;
   }
 
-  .loader-question > span + span { animation-delay: var(--loader-line-duration); }
+  .loader-question > span + span { animation-delay: 300ms; }
 
   .loader-layout::before {
     animation: loader-line-reveal 420ms ease-out var(--loader-question-duration) both;
@@ -171,7 +171,7 @@ body.has-ring-cursor, body.has-ring-cursor * { cursor: none; }
   .loader-topic,
   .loader-connection,
   .loader-status {
-    animation: loader-step-enter var(--loader-step-duration) ease-out var(--loader-question-duration) both;
+    animation: loader-step-enter 650ms ease-out var(--loader-question-duration) both;
   }
 
   .loader-topic:last-child {
@@ -310,7 +310,17 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .site-header nav a, .site-footer a { font-size: 14px; font-weight: 600; }
 .site-header nav a, .wordmark { display: inline-flex; align-items: center; min-height: 44px; }
 .brand-logo { filter: invert(1) grayscale(1); mix-blend-mode: screen; }
-.wordmark .brand-logo { display: block; width: clamp(70px, 8vw, 94px); height: auto; }
+.wordmark .brand-logo { display: block; }
+.site-header .header-inner, .site-footer .footer-inner {
+  width: 100%;
+  padding-inline: var(--gutter);
+}
+.site-header .brand-logo, .site-footer .brand-logo {
+  width: auto;
+  height: 25px;
+  filter: url("#header-logo-transparency");
+  mix-blend-mode: normal;
+}
 
 .site-header .header-inner {
   --header-morph-ease: cubic-bezier(.28, .8, .22, 1);
@@ -319,11 +329,9 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
   top: 0;
   left: 50%;
   translate: -50% 0;
-  width: 100%;
   height: var(--header-height);
   min-height: 0;
   column-gap: clamp(18px, 8vw, 32px);
-  padding-inline: var(--gutter);
   border-radius: 0;
   color: var(--off-white);
   background: transparent;
@@ -346,10 +354,6 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 }
 
 .site-header .brand-logo {
-  width: auto;
-  height: 25px;
-  filter: url("#header-logo-transparency");
-  mix-blend-mode: normal;
   transition: height 620ms var(--header-morph-ease);
 }
 
@@ -521,7 +525,7 @@ main .texture-showcase {
 .hero-cta:focus-visible .hero-cta-surface { color: #f1f7fb; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-cta-surface { transition: scale 130ms ease; }
+  .hero-cta-surface { transition: scale 250ms ease; }
   .hero:not(.is-portal-active) .hero-cta:active .hero-cta-surface { scale: .97; }
   .hero-copy > :is(.hero-intro, h1, .hero-details) {
     transition: filter 240ms ease, opacity 240ms ease;
@@ -578,14 +582,13 @@ main .texture-showcase {
 
 .section { padding-block: var(--section-space); }
 .site-footer { border-top: 1px solid var(--steel-blue); }
-.footer-inner { padding-inline-end: calc(66px + env(safe-area-inset-right, 0px)); }
 
 .back-to-top {
   --read-progress: 0%;
   position: fixed;
   z-index: 10;
   right: max(clamp(16px, 3vw, 36px), env(safe-area-inset-right, 0px));
-  bottom: max(clamp(16px, 3vw, 32px), env(safe-area-inset-bottom, 0px));
+  bottom: max(clamp(16px, 3vw, 32px), env(safe-area-inset-bottom, 0px), var(--footer-clearance, 0px));
   display: grid;
   place-items: center;
   width: 58px;
@@ -946,15 +949,15 @@ main .texture-showcase {
   margin-top: clamp(26px, 4vw, 44px);
   padding: clamp(22px, 4vw, 38px);
   --frame-near: var(--concern-frame-proximity, 0);
-  --frame-corner: rgb(220 229 233 / calc(var(--concern-frame-energy) * .27));
+  --frame-corner: rgb(225 246 255 / calc(var(--concern-frame-energy) * .52));
   border: 1px solid color-mix(in srgb, #dce5e9 calc(var(--concern-frame-energy) * 100%),
     rgb(190 213 226 / calc(.8 + var(--frame-near) * .08)));
   box-shadow: 0 0 calc(4px + var(--frame-near) * 1.5px + var(--concern-frame-energy) * 5px) #bed5e237;
   background:
-    radial-gradient(circle at top left, var(--frame-corner), transparent 11px),
-    radial-gradient(circle at top right, var(--frame-corner), transparent 11px),
-    radial-gradient(circle at bottom left, var(--frame-corner), transparent 11px),
-    radial-gradient(circle at bottom right, var(--frame-corner), transparent 11px),
+    radial-gradient(circle at top left, var(--frame-corner), transparent 20px),
+    radial-gradient(circle at top right, var(--frame-corner), transparent 20px),
+    radial-gradient(circle at bottom left, var(--frame-corner), transparent 20px),
+    radial-gradient(circle at bottom right, var(--frame-corner), transparent 20px),
     linear-gradient(115deg, #35546c70, #1c35488c);
   background-origin: border-box;
 }
@@ -1139,6 +1142,11 @@ main .texture-showcase {
   inherits: true;
   initial-value: 0;
 }
+@property --cta-click-energy {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 @property --cta-glow-level {
   syntax: "<number>";
   inherits: true;
@@ -1163,6 +1171,9 @@ main .texture-showcase {
   font-weight: 700;
   text-align: center;
   text-decoration: none;
+  --cta-light-level: clamp(0, calc(var(--cta-glow-level) * .7 + var(--cta-approach-pulse) * .45 + var(--concern-corner-energy) * .36 + var(--cta-click-energy)), 1);
+  box-shadow: 0 0 calc(8px + 24px * var(--cta-light-level)) rgb(127 199 242 / calc(var(--cta-light-level) * .58)),
+    inset 0 0 15px rgb(214 243 255 / calc(var(--cta-click-energy) * .62));
 }
 .concern-next::before {
   --corner-stroke: linear-gradient(#bed5e2, #bed5e2);
@@ -1175,8 +1186,9 @@ main .texture-showcase {
   background-position: left top, right top, left bottom, right bottom, left top, right top, left bottom, right bottom;
   background-repeat: no-repeat;
   background-size: 18px 1px, 18px 1px, 18px 1px, 18px 1px, 1px 18px, 1px 18px, 1px 18px, 1px 18px;
-  filter: brightness(calc(var(--concern-corner-base, 1) + var(--concern-corner-energy) * .24))
-    drop-shadow(0 0 5px rgb(190 213 226 / calc(var(--concern-corner-energy) * .52)));
+  filter: brightness(calc(var(--concern-corner-base, 1) + var(--cta-light-level) * .8))
+    drop-shadow(0 0 5px rgb(230 248 255 / calc(var(--cta-light-level) * .95)))
+    drop-shadow(0 0 12px rgb(158 219 255 / calc(var(--cta-click-energy) * .95)));
 }
 .concern-action.is-illuminated .concern-next { background-color: #3d607ae6; }
 .concern-action:not(.is-connector-visible)::before,
@@ -1186,17 +1198,11 @@ main .texture-showcase {
 .perspective.is-awaiting-entry :is(.concern-action, .concern-connections),
 body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visibility: hidden; }
 .concern-action .concern-next:active {
-  --concern-corner-base: 1.12;
-  background-color: #52758ce6;
+  --concern-corner-base: 1.35;
+  background-color: #60859d;
 }
 .perspective:not(.is-opening-survey) .is-proximity-ready .concern-next:not(:active) {
   --cta-glow-level: var(--cta-pointer-glow, 0);
-}
-.perspective:not(.is-opening-survey) .is-proximity-ready .concern-next:not(:active)::before {
-  --cta-shadow: calc(3px + var(--cta-glow-level) * 4px + max(0, var(--cta-glow-level) - .72) * 7px);
-  filter: brightness(calc(1 + var(--cta-glow-level) * .20 + var(--cta-approach-pulse) * .15))
-    drop-shadow(0 0 max(var(--cta-shadow), calc(var(--cta-approach-pulse) * 5px))
-      rgb(190 213 226 / calc(var(--cta-glow-level) * .52 + var(--cta-approach-pulse) * .23)));
 }
 .perspective:not(.is-opening-survey) .is-proximity-ready .concern-next:not(:active):is(:focus-visible, .is-cta-hovered) {
   --cta-glow-level: 1;
@@ -1247,7 +1253,7 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
   .concern-description { transition-duration: 200ms; transition-delay: 400ms; }
   .concern-description[aria-hidden="true"] { transition-duration: 150ms; transition-delay: 250ms; }
   .concern-next { transition: background-color 400ms ease-in-out; }
-  .concern-action.is-illuminated .concern-next { animation: concern-reveal 450ms ease-out both; }
+  .concern-action.is-illuminated .concern-next { animation: concern-reveal 700ms ease-out both; }
   .concern-next::before { transition: filter 350ms ease-in-out; }
   .concern-action.is-activating-corners .concern-next::before { transition: none; }
   .is-proximity-ready .concern-next {
@@ -1260,21 +1266,17 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
     opacity: 0;
   }
   .perspective.is-entering .question-heading h2 > * {
-    animation: question-reveal 280ms var(--concern-ease, cubic-bezier(.22, 1, .36, 1)) both;
+    animation: question-reveal 900ms var(--concern-ease, cubic-bezier(.22, 1, .36, 1)) both;
   }
-  .perspective.is-entering .question-heading h2 > strong { --entry-delay: 90ms; }
+  .perspective.is-entering .question-heading h2 > strong { --entry-delay: 250ms; }
   .perspective.is-entering :is(.concern-prompt, .concern-note, .concern-list > li, .concern-frame) {
-    animation: question-reveal 240ms var(--concern-ease) both;
+    animation: question-reveal 700ms var(--concern-ease) both;
   }
   .perspective.is-entering :is(.concern-list > li, .concern-frame) {
     animation-name: concern-reveal;
   }
-  .perspective.is-entering .concern-prompt { --entry-delay: 180ms; }
-  .perspective.is-entering .concern-note { --entry-delay: 220ms; }
-  .perspective.is-entering .concern-list > li { --entry-delay: 280ms; }
-  .perspective.is-entering .concern-list > li:nth-child(2) { --entry-delay: 360ms; }
-  .perspective.is-entering .concern-list > li:nth-child(3) { --entry-delay: 440ms; }
-  .perspective.is-entering .concern-list > li:nth-child(4) { --entry-delay: 520ms; }
+  .perspective.is-entering .concern-prompt { --entry-delay: 550ms; }
+  .perspective.is-entering .concern-note { --entry-delay: 800ms; }
   .perspective.is-entering .concern-frame { --entry-delay: 490ms; }
   .perspective.is-entering :is(.question-heading h2 > *, .concern-prompt, .concern-note, .concern-list > li, .concern-frame) {
     animation-delay: calc(var(--entry-delay, 0ms) + var(--entry-offset, 0ms));
@@ -1284,29 +1286,27 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
   }
   .perspective.is-portal-entry.is-entering .question-heading h2 > * {
     animation-name: concern-portal-reveal;
-    animation-duration: 720ms;
+    animation-duration: 900ms;
     animation-timing-function: ease-in-out;
     animation-fill-mode: backwards;
   }
-  .perspective.is-portal-entry.is-entering .question-heading h2 > strong { --entry-delay: 810ms; }
+  .perspective.is-portal-entry.is-entering .question-heading h2 > strong { --entry-delay: 250ms; }
   .perspective.is-portal-entry.is-entering :is(.concern-prompt, .concern-note, .concern-list > li) {
     animation-name: concern-reveal;
     animation-duration: 600ms;
     animation-timing-function: ease-in-out;
   }
   .perspective.is-portal-entry.is-entering p:is(.concern-prompt, .concern-note) {
-    --entry-delay: 1620ms;
-    animation-duration: 520ms;
+    --entry-delay: 550ms;
+    animation-duration: 700ms;
   }
-  .perspective.is-portal-entry.is-entering .concern-list > li { --entry-delay: 2260ms; }
-  .perspective.is-portal-entry.is-entering .concern-list > li:nth-child(n+3) { --entry-delay: 2460ms; }
   .perspective.is-portal-entry.is-entering .concern-list > li::after { animation: none; }
   .perspective.is-portal-entry.is-entering .concern-frame {
-    --entry-delay: 3200ms;
+    --entry-delay: 1350ms;
     animation: concern-reveal 600ms ease-out calc(var(--entry-delay) + var(--entry-offset, 0ms)) both;
   }
-  .perspective.is-portal-entry.is-entering .concern-frame::after {
-    --entry-corner-stroke: linear-gradient(#edf8ff, #edf8ff);
+  .concern-frame.has-answer::after {
+    --answer-corner-stroke: linear-gradient(#edf8ff, #edf8ff);
     content: "";
     position: absolute;
     z-index: 1;
@@ -1317,15 +1317,12 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
       var(--entry-corner-stroke), var(--entry-corner-stroke), var(--entry-corner-stroke);
     background-position: left top, right top, left bottom, right bottom, left top, right top, left bottom, right bottom;
     background-repeat: no-repeat;
-    background-size: 15px 2px, 15px 2px, 15px 2px, 15px 2px, 2px 15px, 2px 15px, 2px 15px, 2px 15px;
-    filter: drop-shadow(0 0 5px #bed5e2);
-    animation: concern-entry-corner-glow 600ms ease-in-out calc(var(--entry-delay) + var(--entry-offset, 0ms)) both;
+    background-size: 24px 2px, 24px 2px, 24px 2px, 24px 2px, 2px 24px, 2px 24px, 2px 24px, 2px 24px;
+    opacity: var(--concern-frame-energy);
+    filter: drop-shadow(0 0 4px #f6fdff) drop-shadow(0 0 10px #9edbff);
   }
   @media (max-width: 767px) {
-    .perspective.is-portal-entry.is-entering .concern-list > li:nth-child(2) { --entry-delay: 2410ms; }
-    .perspective.is-portal-entry.is-entering .concern-list > li:nth-child(3) { --entry-delay: 2560ms; }
-    .perspective.is-portal-entry.is-entering .concern-list > li:nth-child(4) { --entry-delay: 2710ms; }
-    .perspective.is-portal-entry.is-entering .concern-frame { --entry-delay: 3450ms; }
+    .perspective.is-portal-entry.is-entering .concern-frame { --entry-delay: 1350ms; }
   }
   .perspective:is(.is-awaiting-entry, .is-entering) .concern-list > li:has(:focus-visible) {
     opacity: 1;
@@ -1343,38 +1340,41 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-awaiting-entry .concern-room {
-    opacity: 0;
-    clip-path: inset(0 50%);
+  .perspective:not(.is-portal-entry) :is(.concern-room, .perspective-grid) {
+    opacity: calc(.72 + .28 * var(--room-opening, 1));
+    clip-path: inset(0 calc((1 - var(--room-opening, 1)) * 50%));
+    transition: clip-path 240ms ease-out, opacity 240ms ease-out;
   }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-awaiting-entry .question-layout {
-    visibility: hidden;
+  .perspective:not(.is-portal-entry).is-awaiting-entry:not(:has(.question-layout :focus-visible)) .question-layout {
     opacity: 0;
-  }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-room-opening .concern-room {
-    animation: concern-room-door 1450ms cubic-bezier(.42, 0, .28, 1) both;
   }
   .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering :is(.question-heading h2 > *, .concern-prompt) {
-    animation: concern-scroll-text 530ms cubic-bezier(.25, .65, .35, 1) var(--entry-delay) both;
+    animation: concern-scroll-text 700ms cubic-bezier(.25, .65, .35, 1) var(--entry-delay) both;
   }
   .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .question-heading h2 > span { --entry-delay: 0ms; }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .question-heading h2 > strong { --entry-delay: 530ms; }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-prompt { --entry-delay: 1060ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .question-heading h2 > strong { --entry-delay: 250ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-prompt { --entry-delay: 550ms; }
   .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering :is(.concern-note, .concern-list > li) {
-    animation: concern-reveal 560ms var(--concern-ease) var(--entry-delay) both;
+    animation: concern-reveal 700ms var(--concern-ease) var(--entry-delay) both;
   }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-note { --entry-delay: 1590ms; }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li { --entry-delay: 1770ms; }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li:nth-child(2) { --entry-delay: 1950ms; }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li:nth-child(3) { --entry-delay: 2130ms; }
-  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-list > li:nth-child(4) { --entry-delay: 2310ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-note { --entry-delay: 800ms; }
+  .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .question-heading h2 > * {
+    animation-duration: 900ms;
+  }
   .perspective.is-scroll-room-entry:not(.is-portal-entry).is-entering .concern-frame { animation: none; }
+  .perspective.is-entering .concern-list > li,
+  .perspective.is-entering:is(.is-scroll-room-entry:not(.is-portal-entry), .is-portal-entry) .concern-list > li {
+    --entry-delay: calc(1050ms + var(--row-interval, 0ms));
+    animation-duration: 800ms;
+    animation-name: concern-card-turn;
+    transform-origin: center bottom;
+    backface-visibility: hidden;
+  }
+  .perspective.is-entering .concern-list > li:nth-child(2) { --row-interval: 300ms; }
+  .perspective.is-entering .concern-list > li:nth-child(3) { --row-interval: 600ms; }
+  .perspective.is-entering .concern-list > li:nth-child(4) { --row-interval: 900ms; }
 }
 
-@keyframes concern-room-door {
-  from { opacity: 0; clip-path: inset(0 50%); }
-  to { opacity: 1; clip-path: inset(0); }
-}
 @keyframes concern-scroll-text {
   from { opacity: 0; translate: -24px 0; }
   to { opacity: 1; translate: 0 0; }
@@ -1387,14 +1387,14 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
   from { clip-path: inset(-6px 100% -6px -6px); }
   to { clip-path: inset(-6px); }
 }
+@keyframes concern-card-turn {
+  0% { opacity: 0; transform: perspective(760px) rotateX(-68deg) translateY(8px); }
+  58% { opacity: .88; }
+  100% { opacity: 1; transform: perspective(760px) rotateX(0deg) translateY(0); }
+}
 @keyframes concern-reveal {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-@keyframes concern-entry-corner-glow {
-  0%, 100% { opacity: 0; }
-  24% { opacity: .37; }
-  58%, 68% { opacity: 1; }
 }
 
 .story-square, .story-overlap { position: absolute; }
@@ -1448,11 +1448,12 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
   .hero-visual { transform: translateY(var(--hero-art-offset, 0px)); }
   .hero-copy { transform: translateY(var(--hero-copy-offset, 0px)); }
   body:has(.site-loader:not([hidden])):not(.is-revealing) :is(.hero-copy > *, .hero-cta) { opacity: 0; }
-  .is-revealing :is(.hero-copy > *, .hero-cta) { animation: hero-copy-reveal var(--hero-copy-duration, 575ms) cubic-bezier(.2, .65, .3, 1) var(--copy-delay) both; }
-  .hero-intro { --copy-delay: 240ms; }
-  .hero-copy h1 { --copy-delay: 300ms; }
-  .hero-details { --copy-delay: 365ms; }
-  .hero-cta { --copy-delay: 560ms; }
+  .is-revealing :is(.hero-copy > *, .hero-cta) { animation: hero-copy-reveal 700ms cubic-bezier(.2, .65, .3, 1) var(--copy-delay) both; }
+  .is-revealing .hero-copy h1 { animation-duration: 900ms; }
+  .hero-intro { --copy-delay: 0ms; }
+  .hero-copy h1 { --copy-delay: 250ms; }
+  .hero-details { --copy-delay: 550ms; }
+  .hero-cta { --copy-delay: 800ms; }
   .hero.is-presented .hero-water {
     animation: hero-water-rise 8400ms linear var(--water-rise-delay, 0ms) infinite backwards;
   }
@@ -1490,9 +1491,74 @@ body:has(.hero.is-portal-active) #section-03 .concern-action { opacity: 0; visib
 .is-quick-intro {
   --loader-duration: 1500ms;
   --loader-copy-duration: 540ms;
-  --hero-copy-duration: 450ms;
 }
-.is-quick-intro .hero-intro { --copy-delay: 140ms; }
-.is-quick-intro .hero-copy h1 { --copy-delay: 215ms; }
-.is-quick-intro .hero-details { --copy-delay: 275ms; }
-.is-quick-intro .hero-cta { --copy-delay: 400ms; }
+
+.wordmark .brand-logo[hidden], .brand-wordmark[hidden] { display: none; }
+.brand-wordmark { color: #eaf3fa; font-size: clamp(21px, 2.4vw, 28px); font-weight: 700; letter-spacing: -.045em; }
+.site-header.is-compact .brand-wordmark { font-size: 21px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero.is-reentering :is(.hero-copy > *, .hero-cta) {
+    animation: hero-copy-reveal 700ms cubic-bezier(.2, .65, .3, 1) var(--copy-delay, 0ms) both;
+  }
+  .hero.is-reentering h1 { animation-duration: 900ms; }
+  .hero.is-reentering .hero-intro { --copy-delay: 0ms; }
+  .hero.is-reentering h1 { --copy-delay: 220ms; }
+  .hero.is-reentering .hero-details { --copy-delay: 520ms; }
+  .hero.is-reentering .hero-cta { --copy-delay: 770ms; }
+}
+
+/* SECTION 03 background and viewport-sized scene. */
+.perspective { background: #536c7d; }
+.perspective .concern-room-shell { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
+.perspective .concern-room { position: sticky; top: 0; display: block; height: 100svh; max-height: 100%; }
+.perspective::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 35%, #142c3da8, #213a4b30 64%, transparent 90%);
+}
+
+@media (min-width: 768px) {
+  #section-03 .concern-list { row-gap: calc(10px + var(--concern-room, 4px)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #section-03:not(.is-portal-entry) .concern-room-shell::before,
+  #section-03:not(.is-portal-entry) .concern-room-shell::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    width: calc(50% * (1 - var(--room-opening, 1)));
+    opacity: min(1, calc(6 * (1 - var(--room-opening, 1))));
+    transition: width 240ms ease-out, opacity 240ms ease-out;
+  }
+  #section-03:not(.is-portal-entry) .concern-room-shell::before {
+    left: 0;
+    background: linear-gradient(90deg, #476477, #283e50 96%, #9eb4c4);
+  }
+  #section-03:not(.is-portal-entry) .concern-room-shell::after {
+    right: 0;
+    background: linear-gradient(270deg, #526d80, #31495a 96%, #b0c5d4);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-truvie-scene-change::view-transition { pointer-events: none; }
+  .is-truvie-scene-change::view-transition-old(root) {
+    animation: truvie-scene-out 850ms ease-in-out both;
+  }
+  .is-truvie-scene-change::view-transition-new(root) {
+    animation: truvie-scene-in 1150ms cubic-bezier(.27, .7, .25, 1) both;
+  }
+}
+@keyframes truvie-scene-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes truvie-scene-in {
+  from { opacity: 0; clip-path: inset(0 23%); }
+  45% { opacity: 1; }
+  to { opacity: 1; clip-path: inset(0); }
+}

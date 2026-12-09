@@ -11,154 +11,242 @@
   `;
   const fragment = `
     precision highp float;
+
     uniform vec2 resolution;
     uniform float viewHeight;
     uniform vec3 eyeOffset;
     uniform float gaze;
     uniform float writing;
+    uniform float settled;
 
-    vec2 slab(vec3 o, vec3 d, vec3 halfSize) {
-      vec3 inv = sign(d + .000001) / max(abs(d), vec3(.00001));
-      vec3 nearSide = (-halfSize - o) * inv;
-      vec3 farSide = (halfSize - o) * inv;
-      vec3 lo = min(nearSide, farSide);
-      vec3 hi = max(nearSide, farSide);
-      return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+    const vec3 SILVER_MIST = vec3(213., 223., 229.) / 255.;
+    const vec3 GLACIER_BLUE = vec3(165., 187., 201.) / 255.;
+    const vec3 STEEL_BLUE = vec3(113., 138., 155.) / 255.;
+    const float FOCAL = 2.28;
+    const float IOR = 1.48;
+
+    const vec3 DESK_CENTER = vec3(-1.57, .734, 2.48);
+    const vec3 DESK_SIZE = vec3(2.02, .016, .74);
+    const float DESK_YAW = .50;
+    const vec3 PARTITION_CENTER = vec3(-4.49, 2.055, -1.75);
+    const vec3 PARTITION_SIZE = vec3(1.04, 2.055, .23);
+    const vec3 GLASS_CENTER = vec3(3.02, 2.10, -1.59);
+    const vec3 GLASS_SIZE = vec3(2.55, 2.09, .041);
+    const float GLASS_YAW = 1.14;
+
+    vec3 linearColor(vec3 color) { return pow(color, vec3(2.2)); }
+
+    mat3 yaw(float a) {
+      float c = cos(a), s = sin(a);
+      return mat3(c, 0., -s, 0., 1., 0., s, 0., c);
     }
 
-    vec3 normalAt(vec3 p, vec3 size) {
+    vec2 interval(vec3 origin, vec3 ray, vec3 size) {
+      vec3 inverse = sign(ray + .000001) / max(abs(ray), vec3(.00001));
+      vec3 a = (-size - origin) * inverse;
+      vec3 b = (size - origin) * inverse;
+      vec3 low = min(a, b), high = max(a, b);
+      return vec2(max(max(low.x, low.y), low.z), min(min(high.x, high.y), high.z));
+    }
+
+    vec3 boxNormal(vec3 p, vec3 size) {
       vec3 q = abs(p) / size;
       if (q.x > max(q.y, q.z)) return vec3(sign(p.x), 0., 0.);
       if (q.y > q.z) return vec3(0., sign(p.y), 0.);
       return vec3(0., 0., sign(p.z));
     }
 
-    void solid(vec3 o, vec3 d, vec3 center, vec3 size, float kind,
-        inout float closest, inout vec3 normal, inout float material) {
-      vec2 hit = slab(o - center, d, size);
-      if (hit.x > 0. && hit.y > hit.x && hit.x < closest) {
-        closest = hit.x;
-        normal = normalAt(o + d * closest - center, size);
-        material = kind;
+    struct Surface {
+      float distance;
+      vec3 normal;
+      float kind;
+    };
+
+    void wall(vec3 o, vec3 d, vec3 center, vec3 size, float kind, inout Surface hit) {
+      vec2 hitRange = interval(o - center, d, size);
+      if (hitRange.x > .001 && hitRange.x < min(hitRange.y, hit.distance)) {
+        hit = Surface(hitRange.x, boxNormal(o + d * hitRange.x - center, size), kind);
       }
     }
 
-    vec3 interior(vec3 o, vec3 d, out float distanceToSurface) {
-      vec3 room = vec3(6.4, 2.35, 7.6);
-      vec3 center = vec3(0., 2.35, -1.3);
-      float t = slab(o - center, d, room).y;
-      vec3 n = -normalAt(o + d * t - center, room);
-      float material = 0.;
-      // The writing surface and its thick edge are a single solid desk.
-      solid(o, d, vec3(0., .76, .68), vec3(4.1, .072, 2.35), 1., t, n, material);
-      solid(o, d, vec3(0., .50, 2.80), vec3(4.01, .19, .105), 2., t, n, material);
-      solid(o, d, vec3(-5.6, 2.30, -6.3), vec3(.46, 2.30, 1.5), 3., t, n, material);
-      distanceToSurface = t;
-      vec3 p = o + d * t;
-      if (material == 1.) {
-        float pool = exp(-.11 * pow(p.x + .75, 2.) - .31 * pow(p.z - 1., 2.));
-        float reflection = exp(-.75 * pow(p.x - 2.6, 2.) - .39 * pow(p.z + .4, 2.));
-        float grain = sin(p.x * 30. + p.z * 13.) * sin(p.z * 18. - p.x * 15.) * .003;
-        return n.y > .5 ? vec3(.139, .199, .247) + pool * vec3(.090, .095, .090)
-          + reflection * vec3(.042, .063, .082) + grain + writing * pool * .022
-          : vec3(.075, .116, .151);
+    void bevelPlane(vec3 o, vec3 d, vec3 normal, float limit, inout vec2 range, inout vec3 entryNormal) {
+      float angle = dot(normal, d);
+      float remaining = limit - dot(normal, o);
+      if (abs(angle) < .00001) {
+        if (remaining < 0.) range = vec2(1., 0.);
+        return;
       }
-      if (material == 2.) return vec3(.048, .080, .109);
-      vec3 base = vec3(.073, .118, .158);
-      if (n.y > .5) base *= .78;
-      if (n.y < -.5) base *= .92;
-      float warmWall = exp(-.49 * pow(p.x + 4.8, 2.) - .42 * pow(p.y - 2.1, 2.));
-      float coolWall = exp(-.32 * pow(p.x - 4.7, 2.) - .25 * pow(p.y - 2.4, 2.));
-      return base + warmWall * vec3(.17, .132, .087) + coolWall * vec3(.075, .112, .145);
-    }
-
-    void glassHit(vec3 o, vec3 d, vec3 center, vec3 size, inout float t, inout vec3 hitCenter, inout vec3 hitSize) {
-      vec2 hit = slab(o - center, d, size);
-      if (hit.x > .001 && hit.x < hit.y && hit.x < t) {
-        t = hit.x;
-        hitCenter = center;
-        hitSize = size;
+      float distance = remaining / angle;
+      if (angle > 0.) range.y = min(range.y, distance);
+      else if (distance > range.x) {
+        range.x = distance;
+        entryNormal = normalize(normal);
       }
     }
 
-    void testTube(vec3 o, vec3 d, vec3 base, float height, vec3 liquid,
-        inout float closest, inout vec3 color) {
-      vec3 p = o - base;
-      float radius = .047;
-      float a = dot(d.xz, d.xz);
-      float b = dot(p.xz, d.xz);
-      float c = dot(p.xz, p.xz) - radius * radius;
-      float discriminant = b * b - a * c;
-      if (discriminant <= 0. || a < .0001) return;
-      float t = (-b - sqrt(discriminant)) / a;
-      vec3 hit = p + d * t;
-      if (t > 0. && t < closest && hit.y >= 0. && hit.y <= height) {
-        vec2 normal = normalize(hit.xz);
-        float edge = pow(1. - abs(dot(normal, normalize(d.xz))), 2.);
-        float highlight = pow(max(dot(normal, normalize(vec2(-.6, .8))), 0.), 14.);
-        float rim = smoothstep(height - .018, height - .006, hit.y);
-        float fill = 1. - smoothstep(height * .26, height * .26 + .008, hit.y);
-        color = mix(color, liquid, .04 + .20 * fill);
-        color += vec3(.37, .47, .51) * (.50 * edge + .50 * highlight + .55 * rim);
-        closest = t;
+    vec2 beveledDesk(vec3 o, vec3 d, out vec3 normal) {
+      vec2 range = interval(o, d, DESK_SIZE);
+      normal = boxNormal(o + d * range.x, DESK_SIZE);
+      if (range.x >= range.y) return range;
+
+      // Clip each horizontal edge to a 5 mm milled chamfer on the same slab.
+      float alongX = DESK_SIZE.x + DESK_SIZE.y - .005;
+      float alongZ = DESK_SIZE.z + DESK_SIZE.y - .005;
+      bevelPlane(o, d, vec3(1., 1., 0.), alongX, range, normal);
+      bevelPlane(o, d, vec3(-1., 1., 0.), alongX, range, normal);
+      bevelPlane(o, d, vec3(1., -1., 0.), alongX, range, normal);
+      bevelPlane(o, d, vec3(-1., -1., 0.), alongX, range, normal);
+      bevelPlane(o, d, vec3(0., 1., 1.), alongZ, range, normal);
+      bevelPlane(o, d, vec3(0., 1., -1.), alongZ, range, normal);
+      bevelPlane(o, d, vec3(0., -1., 1.), alongZ, range, normal);
+      bevelPlane(o, d, vec3(0., -1., -1.), alongZ, range, normal);
+      return range;
+    }
+
+    float partitionShade(vec3 p, vec3 source) {
+      vec2 blocker = interval(p - PARTITION_CENTER, source - p, PARTITION_SIZE);
+      return blocker.x > .001 && blocker.x < min(1., blocker.y) ? 1. : 0.;
+    }
+
+    Surface geometry(vec3 o, vec3 d) {
+      const vec3 roomCenter = vec3(1.50, 2.19, -.48);
+      const vec3 roomSize = vec3(9.5, 2.19, 8.45);
+      float farSurface = interval(o - roomCenter, d, roomSize).y;
+      Surface hit = Surface(farSurface, -boxNormal(o + d * farSurface - roomCenter, roomSize), 0.);
+      // The short partition defines the seat; the far envelope remains continuous.
+      wall(o, d, PARTITION_CENTER, PARTITION_SIZE, 1., hit);
+      // Above the seat, a shallow soffit joins the short wall rather than crossing the light well.
+      wall(o, d, vec3(-4.46, 4.18, -1.57), vec3(1.76, .075, 2.30), 3., hit);
+
+      mat3 deskSpace = yaw(-DESK_YAW);
+      vec3 origin = deskSpace * (o - DESK_CENTER);
+      vec3 ray = deskSpace * d;
+      vec3 n;
+      vec2 desk = beveledDesk(origin, ray, n);
+      if (desk.x > .001 && desk.x < min(hit.distance, desk.y)) {
+        hit = Surface(desk.x, yaw(DESK_YAW) * n, 4.);
       }
-      float mouth = (height - p.y) / (d.y - .00001);
-      if (mouth > 0. && mouth < closest) {
-        float ring = length((p + d * mouth).xz);
-        if (ring >= radius - .014 && ring <= radius) {
-          color = mix(color, vec3(.60, .74, .81), .72);
-          closest = mouth;
-        }
+      return hit;
+    }
+
+    vec3 material(vec3 o, vec3 d, Surface hit) {
+      if (hit.distance <= 0.) return linearColor(STEEL_BLUE);
+      vec3 p = o + d * hit.distance;
+      vec3 n = hit.normal;
+      float pixel = max(.006, hit.distance * 1.7 / viewHeight);
+      vec3 source = vec3(5.5, 3.70, -.80);
+      vec3 toLight = normalize(source - p);
+      float diffuse = max(0., dot(n, toLight));
+      vec3 white = vec3(.94, .975, 1.);
+      float wash = exp(-pow((p.z + 2.4) * .15, 2.) - pow((p.y - 3.0) * .30, 2.));
+      float windowLight = exp(-pow((p.z + .36 * p.x + .45) * .56, 2.))
+        * smoothstep(-2.7, 3.4, p.x);
+
+      if (hit.kind == 4.) {
+        vec3 local = yaw(-DESK_YAW) * (p - DESK_CENTER);
+        float edge = min(DESK_SIZE.x - abs(local.x), DESK_SIZE.z - abs(local.z));
+        float bevel = 1. - smoothstep(.001, .006 + pixel, max(0., edge));
+        vec3 specularDirection = normalize(toLight - d);
+        vec3 grainDirection = yaw(DESK_YAW) * vec3(1., 0., 0.);
+        float tangent = dot(specularDirection, grainDirection);
+        float sheen = pow(max(0., dot(n, specularDirection)), 24.) * (1. - .46 * tangent * tangent);
+        float brushing = sin(local.z * 141. + .24 * sin(local.x * 66.)) * .004;
+        float lateralLight = smoothstep(-3.0, .9, p.x);
+        vec3 aluminum = linearColor(mix(STEEL_BLUE, SILVER_MIST, .63));
+        float illumination = mix(.45 + diffuse * .13, .67 + diffuse * .31 + lateralLight * .10,
+          smoothstep(.05, .96, n.y));
+        float edgeMetal = 1. - smoothstep(.045, .25, abs(n.y - .707));
+        return aluminum * (illumination + brushing + writing * .013)
+          + white * (sheen * .054 + windowLight * .062 + edgeMetal * .063 + bevel * lateralLight * .022);
       }
+
+      if (n.y > .5) {
+        vec3 local = yaw(-DESK_YAW) * (p - DESK_CENTER);
+        vec2 distanceToDesk = max(abs(local.xz) - DESK_SIZE.xz, vec2(0.));
+        float deskShade = exp(-length(distanceToDesk) * 1.72);
+        float wallContact = exp(-abs(p.z + 1.52) * 4.6) * (1. - smoothstep(-3.45, -3.18, p.x));
+        float returnShadow = exp(-pow((p.z + 3.43 - .26 * (p.x + 3.6)) * 1.35, 2.))
+          * (1. - smoothstep(-4.1, -2.35, p.x));
+        vec3 floorGlass = yaw(-GLASS_YAW) * (p - GLASS_CENTER);
+        float glazingContact = exp(-abs(floorGlass.z) * 12.)
+          * (1. - smoothstep(GLASS_SIZE.x - .01, GLASS_SIZE.x + .12, abs(floorGlass.x)));
+        float apertureLight = exp(-pow((p.z + .46 * p.x + .05) * .47, 2.)) * smoothstep(-3.1, 4.6, p.x);
+        float wallPenumbra = (partitionShade(p, source + vec3(0., 0., -.55))
+          + partitionShade(p, source + vec3(0., .43, 0.))
+          + partitionShade(p, source + vec3(0., -.43, .55))) / 3.;
+        float seam = 1. - smoothstep(.003, .012 + pixel * .18, abs(fract((p.z + .35) / 3.15 + .5) - .5));
+        return linearColor(mix(STEEL_BLUE, GLACIER_BLUE, .74)) *
+          (.83 + diffuse * .15 - deskShade * .12 - wallContact * .12 - returnShadow * .096
+           - glazingContact * .062 - wallPenumbra * .11 - seam * .036) + white * apertureLight * .165;
+      }
+
+      if (n.y < -.5 || hit.kind == 3.) {
+        float sideLight = exp(-pow((p.x - 4.3) * .24, 2.) - pow((p.z + 2.45) * .17, 2.));
+        float soffitCove = exp(-abs(p.x + 2.65) * 2.1) * exp(-pow((p.z + 2.00) * .24, 4.));
+        float soffitJoint = hit.kind == 3. ? exp(-abs(p.x + 3.45) * 7.5) : 0.;
+        return linearColor(mix(GLACIER_BLUE, SILVER_MIST, .72)) * (.76 + sideLight * .26 + soffitCove * .06 - soffitJoint * .07);
+      }
+
+      float floorContact = exp(-p.y * 2.2);
+      float upperBounce = exp(-abs(p.y - 4.18) * 1.45);
+      float rightLight = smoothstep(-3.1, 4.1, p.x);
+      float base = .79 - floorContact * .10;
+      // The edge of the left return catches side light; the farther wall receives a diffuse wash.
+      vec3 plaster = linearColor(mix(GLACIER_BLUE, SILVER_MIST, hit.kind == 1. ? .81 : .68));
+      float joint = hit.kind == 1. ? exp(-abs(p.y - 4.225) * 22.) : 0.;
+      return plaster * (base + diffuse * .17 + rightLight * .13 - joint * .07)
+        + white * (wash * .04 + upperBounce * rightLight * .075 + windowLight * .062);
+    }
+
+    vec3 sampleScene(vec2 point) {
+      vec2 uv = (2. * (point - vec2(resolution.x * .5, resolution.y)) + vec2(0., viewHeight)) / viewHeight;
+      vec3 o = vec3(.04, 1.20, 4.15) + eyeOffset;
+      vec3 d = normalize(vec3(uv.x, uv.y + .135, -FOCAL));
+      d.yz = mat2(cos(gaze), sin(gaze), -sin(gaze), cos(gaze)) * d.yz;
+      d = yaw(-.205) * d;
+      Surface visible = geometry(o, d);
+
+      mat3 local = yaw(-GLASS_YAW), world = yaw(GLASS_YAW);
+      vec3 glassOrigin = local * (o - GLASS_CENTER), glassRay = local * d;
+      vec2 pane = interval(glassOrigin, glassRay, GLASS_SIZE);
+      if (pane.x <= .001 || pane.x >= min(pane.y, visible.distance)) return material(o, d, visible);
+
+      vec3 contact = o + d * pane.x;
+      vec3 localContact = glassOrigin + glassRay * pane.x;
+      vec3 normal = boxNormal(localContact, GLASS_SIZE);
+      float f0 = pow((IOR - 1.) / (IOR + 1.), 2.);
+      float fresnel = f0 + (1. - f0) * pow(1. - clamp(-dot(normal, glassRay), 0., 1.), 5.);
+      vec3 reflectedRay = reflect(d, world * normal);
+      vec3 reflectedOrigin = contact + reflectedRay * .004;
+      vec3 reflectedColor = material(reflectedOrigin, reflectedRay, geometry(reflectedOrigin, reflectedRay));
+
+      vec3 inside = refract(glassRay, normal, 1. / IOR);
+      vec3 entry = localContact + inside * .0015;
+      float thickness = max(0., interval(entry, inside, GLASS_SIZE).y);
+      vec3 exitPoint = entry + inside * thickness;
+      vec3 exitRay = refract(inside, -boxNormal(exitPoint, GLASS_SIZE), IOR);
+      if (dot(exitRay, exitRay) < .01) exitRay = glassRay;
+      vec3 transmittedO = GLASS_CENTER + world * (exitPoint + exitRay * .004);
+      vec3 transmittedD = world * exitRay;
+      vec3 transmitted = material(transmittedO, transmittedD, geometry(transmittedO, transmittedD))
+        * exp(-vec3(.14, .073, .055) * min(thickness, .6));
+
+      float edgeDistance = min(GLASS_SIZE.x - abs(localContact.x), GLASS_SIZE.y - abs(localContact.y));
+      float edgeAA = pane.x / viewHeight;
+      float polished = 1. - smoothstep(.002, .011 + edgeAA, edgeDistance);
+      float perimeter = 1. - smoothstep(.011, .024 + edgeAA, edgeDistance);
+      vec3 channel = linearColor(mix(STEEL_BLUE, SILVER_MIST, .37));
+      float glancingEdge = abs(normal.z) < .5 ? .09 : .0;
+      vec3 glass = mix(transmitted, reflectedColor, min(.76, fresnel + polished * .10 + glancingEdge));
+      // The narrow darker channel and polished glass edge are the finish of the same pane.
+      glass = mix(glass, channel, perimeter * .39);
+      return glass + linearColor(SILVER_MIST) * polished * .082;
     }
 
     void main() {
-      vec2 uv = (2. * (gl_FragCoord.xy - vec2(resolution.x * .5, resolution.y)) + vec2(0., viewHeight)) / viewHeight;
-      float portrait = 1. - smoothstep(.48, .9, resolution.x / viewHeight);
-      uv.x *= max(1., .58 * viewHeight / resolution.x);
-      vec3 o = vec3(0., 1.47, 4.38) + eyeOffset;
-      vec3 d = normalize(vec3(uv.x, uv.y - .29, -1.78));
-      d.yz = mat2(cos(gaze), sin(gaze), -sin(gaze), cos(gaze)) * d.yz;
-      float t;
-      vec3 color = interior(o, d, t);
-      float glassDistance = t;
-      vec3 center;
-      vec3 size;
-      // Architectural panes sit behind the writing area.
-      if (abs(uv.x) > .45 + (1. - portrait) * .25) {
-        glassHit(o, d, vec3(4.02 - portrait * 1.8, 2.13, -2.6), vec3(.71, 2.12, .10), glassDistance, center, size);
-        glassHit(o, d, vec3(4.72 - portrait * 1.8, 2.25, -3.25), vec3(.80, 2.24, .13), glassDistance, center, size);
-      }
-      float rackX = -2.32 + portrait * 1.37;
-      float rackDistance = min(t, glassDistance);
-      vec3 rackNormal;
-      float rackMaterial = 0.;
-      solid(o, d, vec3(rackX, .854, 1.24), vec3(.28, .022, .125), 1., rackDistance, rackNormal, rackMaterial);
-      solid(o, d, vec3(rackX - .25, .967, 1.24), vec3(.021, .105, .090), 1., rackDistance, rackNormal, rackMaterial);
-      solid(o, d, vec3(rackX + .25, .967, 1.24), vec3(.021, .105, .090), 1., rackDistance, rackNormal, rackMaterial);
-      solid(o, d, vec3(rackX, 1.075, 1.24), vec3(.275, .016, .108), 1., rackDistance, rackNormal, rackMaterial);
-      if (rackMaterial > 0.) color = vec3(.15, .20, .24) + max(rackNormal.y, 0.) * .095;
-      vec3 sampleTint = vec3(.31, .39, .42);
-      testTube(o, d, vec3(rackX - .165, .863, 1.24), .55, sampleTint, rackDistance, color);
-      testTube(o, d, vec3(rackX, .863, 1.24), .54, sampleTint, rackDistance, color);
-      testTube(o, d, vec3(rackX + .165, .863, 1.24), .55, sampleTint, rackDistance, color);
-      if (glassDistance < t) {
-        vec3 point = o + d * glassDistance;
-        vec3 normal = normalAt(point - center, size);
-        vec3 inside = refract(d, normal, 1. / 1.46);
-        vec3 start = point + inside * .004;
-        vec3 end = start + inside * slab(start - center, inside, size).y;
-        vec3 outside = refract(inside, -normalAt(end - center, size), 1.46);
-        if (dot(outside, outside) < .01) outside = d;
-        float unusedDistance;
-        vec3 transmitted = interior(end + outside * .006, outside, unusedDistance);
-        vec3 reflected = interior(point + normal * .003, reflect(d, normal), unusedDistance);
-        vec3 edge = size - abs(point - center) + abs(normal);
-        float rim = 1. - smoothstep(.007, .055, min(min(edge.x, edge.y), edge.z));
-        float fresnel = .12 + .43 * pow(1. - abs(dot(normal, d)), 3.);
-        color = mix(transmitted * vec3(.90, .98, 1.02), reflected + rim * vec3(.10, .18, .21), fresnel + rim * .31);
-      }
-      gl_FragColor = vec4(color, 1.);
+      vec3 color = sampleScene(gl_FragCoord.xy + vec2(-.25, -.20) * settled);
+      if (settled > .5) color = (color + sampleScene(gl_FragCoord.xy + vec2(.25, .20))) * .5;
+      gl_FragColor = vec4(pow(clamp(color, 0., 1.), vec3(1. / 2.2)), 1.);
     }
   `;
 
@@ -194,19 +282,15 @@
   const eyeOffset = gl.getUniformLocation(program, "eyeOffset");
   const gaze = gl.getUniformLocation(program, "gaze");
   const writing = gl.getUniformLocation(program, "writing");
+  const settled = gl.getUniformLocation(program, "settled");
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let visible = false;
   let frame = 0;
   let last = 0;
-  let targetX = 0;
-  let pointerY;
-  let scrollDepth = 0;
-  let deskAttention = 0;
-  let x = 0;
   let focus = 0;
   let arrival = 0;
-  let entryStart;
+  let entryProgress = null;
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -220,7 +304,7 @@
     if (now - last < 20) { schedule(); return; }
     const bounds = section.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
-    const ratio = Math.min(1, 790 / bounds.width, 470 / bounds.height);
+    const ratio = Math.min(1, 1040 / bounds.width, 620 / bounds.height);
     const width = Math.max(1, Math.round(bounds.width * ratio));
     const height = Math.max(1, Math.round(bounds.height * ratio));
     if (canvas.width !== width || canvas.height !== height) {
@@ -229,39 +313,38 @@
     }
     gl.viewport(0, 0, width, height);
 
-    if (Math.min(bounds.bottom, innerHeight) - Math.max(0, bounds.top) >= Math.min(bounds.height, innerHeight) * .50) {
-      entryStart ??= now;
-    }
-    const travel = reduced.matches ? 1 : entryStart === undefined ? 0 : Math.min(1, (now - entryStart) / 1100);
-    arrival = travel * travel * (3 - 2 * travel);
+    const visibleHeight = Math.min(bounds.bottom, innerHeight) - Math.max(0, bounds.top);
+    const travel = reduced.matches ? 1 : clamp(visibleHeight / (Math.min(bounds.height, innerHeight) * .65), 0, 1);
+    const seat = entryProgress ?? travel;
+    const arrivalGoal = seat * seat * (3 - 2 * seat);
     const damping = reduced.matches ? 1 : 1 - Math.exp(-Math.min(75, now - (last || now - 16)) / 360);
+    arrival += (arrivalGoal - arrival) * (entryProgress === null ? damping : 1);
     const active = !reduced.matches && document.activeElement === field ? 1 : 0;
-    const nextX = !reduced.matches && !active ? targetX : 0;
-    const view = Math.min(bounds.height, innerHeight);
-    const nextDepth = reduced.matches || active ? scrollDepth : clamp(-bounds.top / view, -.55, .55);
-    const nextAttention = !reduced.matches && !active && pointerY !== undefined
-      ? clamp(((pointerY - bounds.top) / view - .43) / .24, 0, 1) : 0;
-    x += (nextX - x) * damping;
-    scrollDepth += (nextDepth - scrollDepth) * damping;
-    deskAttention += (nextAttention - deskAttention) * damping;
     focus += (active - focus) * damping;
     last = now;
     gl.uniform2f(resolution, width, height);
     // Keep the desk composition anchored as the writing field expands the section.
     gl.uniform1f(viewHeight, Math.max(1, height * Math.min(1, innerHeight / bounds.height)));
-    gl.uniform3f(eyeOffset, x * .044, reduced.matches ? 0 : scrollDepth * .058, -.10 * arrival - deskAttention * .036);
-    gl.uniform1f(gaze, -focus * .021 - deskAttention * .016);
+    // Move toward the desk first, then lower the eye line to a fixed seated position.
+    const forward = arrival * (2 - arrival);
+    const lowering = clamp((arrival - .16) / .84, 0, 1);
+    const seated = lowering * lowering * (3 - 2 * lowering);
+    gl.uniform3f(eyeOffset, -.18 * (1 - forward), .47 * (1 - seated), .93 * (1 - forward));
+    gl.uniform1f(gaze, -.14 * (1 - seated));
     gl.uniform1f(writing, focus);
+    gl.uniform1f(settled, arrival >= .998 ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if ((entryStart !== undefined && travel < 1)
-      || Math.max(Math.abs(x - nextX), Math.abs(focus - active),
-        Math.abs(scrollDepth - nextDepth), Math.abs(deskAttention - nextAttention)) > .002) schedule();
+    if (Math.abs(arrival - arrivalGoal) > .002 || Math.abs(focus - active) > .002) schedule();
   }
 
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     schedule();
   }, { threshold: [0, .5] }).observe(section);
+  section.addEventListener("truvie:desk-approach", event => {
+    entryProgress = event.detail;
+    schedule();
+  });
   new ResizeObserver(schedule).observe(section);
   new MutationObserver(schedule).observe(section, { attributeFilter: ["class"] });
   document.addEventListener("visibilitychange", schedule);
@@ -269,16 +352,4 @@
   window.addEventListener("scroll", schedule, { passive: true });
   field.addEventListener("focus", schedule);
   field.addEventListener("blur", schedule);
-  section.addEventListener("pointermove", event => {
-    if (event.pointerType !== "mouse" || reduced.matches) return;
-    const bounds = section.getBoundingClientRect();
-    targetX = 2 * (event.clientX - bounds.left) / bounds.width - 1;
-    pointerY = event.target.closest("button, textarea, a") ? undefined : event.clientY;
-    schedule();
-  }, { passive: true });
-  section.addEventListener("pointerleave", () => {
-    targetX = 0;
-    pointerY = undefined;
-    schedule();
-  });
 })();

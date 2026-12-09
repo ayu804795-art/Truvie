@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="skin-studio.css">
   <link rel="stylesheet" href="product-gallery.css">
   <link rel="stylesheet" href="hero-portal.css?v=9">
+  <script src="section-motion.js" defer></script>
   <script src="concern-analysis.js?v=3" defer></script>
   <script src="concern-room.js" defer></script>
   <script src="hero.js?v=26" defer></script>
@@ -55,7 +56,7 @@
       </filter>
     </svg>
     <div class="container header-inner">
-      <a class="wordmark" href="#top" aria-label="Truvie 페이지 상단"><img class="brand-logo" src="assets/truvie-wordmark-portfolio.png" width="606" height="213" alt=""></a>
+      <a class="wordmark" href="#top" aria-label="Truvie 페이지 상단"><img class="brand-logo" src="assets/truvie-wordmark-portfolio.png" width="606" height="213" alt="" hidden><span class="brand-wordmark" aria-hidden="true">Truvie</span></a>
       <nav aria-label="주 메뉴">
         <a href="#section-03">피부 고민</a>
         <a href="#section-04">피부 분석</a>
@@ -104,7 +105,7 @@
       </div>
       <div class="story-sections">
         <section class="section perspective" id="section-03" tabindex="-1" aria-labelledby="perspective-title">
-          <canvas class="concern-room" aria-hidden="true"></canvas>
+          <div class="concern-room-shell" aria-hidden="true"><canvas class="concern-room"></canvas></div>
           <div class="perspective-grid" aria-hidden="true">
             <span class="grid-proximity"></span>
             <span class="grid-connection-light"></span>
@@ -197,11 +198,10 @@
           <div class="studio-layout">
             <form class="studio-intake">
               <header class="studio-invitation">
-                <h2 id="studio-title" tabindex="-1">요즘 피부가 어떻게 느껴지나요?</h2>
-                <p>세안한 뒤나 화장품을 바른 뒤, 기억에 남는 순간부터 편하게 적어 보세요.</p>
+                <h2 id="studio-title" tabindex="-1">어떤 내용을 분석해 볼까요?</h2>
               </header>
               <div class="studio-desk-note">
-                <p class="studio-category-hint" id="studio-category-hint">떠오르는 관심사는 여러 개 골라도 좋아요.</p>
+                <p class="studio-category-hint" id="studio-category-hint">분석할 항목을 선택해 주세요. 여러 항목을 선택할 수 있어요.</p>
                 <div class="studio-tabs studio-categories" role="group" aria-label="관심 카테고리" aria-describedby="studio-category-hint">
                   <button type="button" data-topic="fit" aria-pressed="false">피부 적합성</button>
                   <button type="button" data-topic="ingredients" aria-pressed="false">성분 이해</button>
@@ -212,28 +212,13 @@
                 <div class="studio-writing-field">
                   <textarea id="studio-concern" class="studio-concern" rows="1" autocomplete="off" aria-label="내 피부 이야기" placeholder="내 피부에 대해 궁금했던 것을 자유롭게 물어보세요."></textarea>
                 </div>
-              </div>
-              <div class="studio-actions">
-                <button class="studio-focus" type="submit" disabled>
-                  <span class="studio-focus-scan" aria-hidden="true"><i></i><i></i><i></i></span>
-                  내 피부 탐색하기
-                </button>
+                <div class="studio-actions">
+                  <button class="studio-focus" type="submit" disabled>
+                    분석 시작하기
+                  </button>
+                </div>
               </div>
             </form>
-            <div class="studio-explore" hidden>
-              <h2 id="studio-explore-title" tabindex="-1">내 피부를 살펴보는 기준.</h2>
-              <div class="studio-tabs studio-topics" role="group" aria-label="탐색할 관점"></div>
-              <article class="studio-topic" aria-live="polite">
-                <h3></h3>
-                <p></p>
-              </article>
-              <button class="studio-observation" type="button" aria-pressed="false"></button>
-              <button class="studio-save" type="button" aria-pressed="false">이 관리 기준 반영하기</button>
-              <div class="studio-actions studio-explore-actions">
-                <button class="studio-back" type="button">입력으로 돌아가기</button>
-                <button class="studio-finish" type="button">탐색 마치기</button>
-              </div>
-            </div>
             <div class="studio-processing" hidden>
               <div class="studio-criteria-layers" aria-hidden="true"></div>
               <div class="studio-optics" aria-hidden="true"><i></i><i></i><i></i><b></b><span class="studio-review-rotation" hidden></span></div>
@@ -247,40 +232,13 @@
           <div class="gallery-layout">
             <div class="gallery-intro">
               <div class="gallery-intro-main">
-                <p class="gallery-intro-kicker" lang="en">DISCOVER YOUR SKIN</p>
-                <h2 id="gallery-intro-title">나의 피부에는 어떤 답이 숨어 있을까요?</h2>
-                <p class="gallery-intro-copy">당신의 피부 이야기를 들려주세요.</p>
+                <p class="gallery-intro-kicker" lang="en">PERSONAL CURATION</p>
+                <h2 id="gallery-intro-title" tabindex="-1">피부 분석부터 시작해주세요.</h2>
+                <p class="gallery-intro-copy">분석 결과를 바탕으로 나에게 맞는 화장품을 선별해 드려요.</p>
                 <a class="studio-focus gallery-intro-cta" href="#section-04">
-                  내 피부 탐색하기 <span class="studio-lens" aria-hidden="true"><i></i><span class="studio-lens-sheen"></span></span>
+                  피부 분석하러 가기 <span class="studio-lens" aria-hidden="true"><i></i><span class="studio-lens-sheen"></span></span>
                 </a>
               </div>
-            </div>
-            <div class="gallery-perspective" hidden>
-              <p class="gallery-kicker discovery-kicker" lang="en">REDISCOVER YOUR SKIN</p>
-              <div class="discovery-content" aria-live="polite" aria-atomic="true">
-                <h2 id="gallery-perspective-title" tabindex="-1"></h2>
-                <p class="discovery-source"></p>
-                <ul class="discovery-evidence" aria-label="입력에서 확인한 단서" hidden></ul>
-              </div>
-              <div class="discovery-criterion-slot">
-                <div class="discovery-optical-controls" hidden>
-                  <div class="discovery-concepts" role="group" aria-label="관찰 패널에서 비교할 두 관점"><button type="button" aria-pressed="false"></button><span aria-hidden="true"></span><button type="button" aria-pressed="false"></button></div>
-                  <p class="discovery-observation" aria-live="polite"></p>
-                </div>
-                <div class="discovery-result" hidden>
-                  <p class="gallery-kicker" lang="en">YOUR NEW CRITERIA</p>
-                  <p class="discovery-criterion"></p>
-                </div>
-              </div>
-              <div class="discovery-actions">
-                <button type="button" class="discovery-reveal">두 관점 비교하기</button>
-                <button type="button" class="studio-focus gallery-perspective-next" hidden>
-                  나에게 맞는 화장품 발견하기 <span class="studio-lens" aria-hidden="true"><i></i><span class="studio-lens-sheen"></span></span>
-                </button>
-                <a class="discovery-retry" href="#section-04" hidden>고민 다시 살펴보기</a>
-              </div>
-              <p class="discovery-gallery-status" role="status" hidden></p>
-              <button type="button" class="discovery-deeper" hidden>피부 관점 더 살펴보기</button>
             </div>
             <header class="gallery-heading">
               <p class="gallery-kicker" lang="en">DISCOVER YOUR MATCH</p>
@@ -290,7 +248,6 @@
             <div class="gallery-results" hidden>
               <div class="gallery-criterion" hidden>
                 <div><span>내가 확인한 선택 기준</span><p></p></div>
-                <button class="gallery-review-criterion" type="button">기준 다시 보기</button>
               </div>
               <p class="gallery-disclosure">용기와 추천 라벨은 진열 예시입니다. 실제 상품 추천에는 검증된 제품 데이터가 필요합니다.</p>
               <div class="gallery-stack" role="group" aria-label="추천 제품"></div>
@@ -311,7 +268,7 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <a class="wordmark" href="#top" aria-label="Truvie 페이지 상단"><img class="brand-logo" src="assets/truvie-wordmark-portfolio.png" width="606" height="213" alt=""></a>
+      <a class="wordmark" href="#top" aria-label="Truvie 페이지 상단"><img class="brand-logo" src="assets/truvie-wordmark-portfolio.png" width="606" height="213" alt="" hidden><span class="brand-wordmark" aria-hidden="true">Truvie</span></a>
       <a href="#top">페이지 상단으로 <span aria-hidden="true">↑</span></a>
     </div>
   </footer>

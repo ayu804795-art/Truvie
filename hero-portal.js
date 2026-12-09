@@ -159,19 +159,17 @@
     }
     const buttonScale = Number.parseFloat(getComputedStyle(link.querySelector(".hero-cta-surface")).scale) || 1;
     running = true;
-    const initialScroll = window.scrollY;
     let portal;
     let raf;
     let landed = false;
     const lock = new AbortController();
-    const cancel = event => event.preventDefault();
-    const held = { passive: false, capture: true, signal: lock.signal };
 
-    function finish() {
+    function finish(complete = true) {
       cancelAnimationFrame(raf);
       lock.abort();
       try {
-        if (!landed) land();
+        if (!landed && complete) land();
+        if (!landed && !complete) target.classList.remove("is-awaiting-entry", "is-portal-entry");
       } finally {
         portal?.layer.remove();
         hero.dispatchEvent(new Event("truvie:portal-end"));
@@ -186,17 +184,15 @@
       const { layer, textures, textureGroup, circles, join, expansion, membrane, targetView, snapshot, rim } = portal;
       document.body.append(layer);
       hero.classList.add("is-portal-active");
-      window.addEventListener("wheel", cancel, held);
-      window.addEventListener("touchmove", cancel, held);
-      window.addEventListener("click", cancel, held);
-      window.addEventListener("keydown", key => {
-        if (["Tab", " ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(key.key)) key.preventDefault();
-      }, held);
-      window.addEventListener("scroll", () => {
-        if (!landed && Math.abs(window.scrollY - initialScroll) > 1) window.scrollTo({ top: initialScroll, behavior: "instant" });
-      }, { passive: true, signal: lock.signal });
+      const interrupt = () => finish(false);
+      for (const type of ["wheel", "touchmove"]) {
+        window.addEventListener(type, interrupt, { passive: true, signal: lock.signal });
+      }
+      window.addEventListener("keydown", event => {
+        if ([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) interrupt();
+      }, { signal: lock.signal });
       motion.addEventListener("change", finish, { once: true, signal: lock.signal });
-      window.addEventListener("popstate", finish, { once: true, signal: lock.signal });
+      window.addEventListener("popstate", interrupt, { once: true, signal: lock.signal });
 
       const [a, b] = textures.map(entry => entry.drop);
       const direction = Math.hypot(b.x - a.x, b.y - a.y) || 1;

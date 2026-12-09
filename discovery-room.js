@@ -186,8 +186,8 @@
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     const status = section.dataset.analysisState;
-    const goalFocus = status === "success" || status === "recommended" ? 1 : status === "processing" ? .62 : 0;
-    const goalDark = section.dataset.showcase === "verified" || section.classList.contains("is-darkening-room") ? 1 : 0;
+    const goalFocus = status === "recommended" ? 1 : status === "processing" ? .62 : 0;
+    const goalDark = section.dataset.showcase === "verified" ? 1 : 0;
     const goalDepth = reduced.matches ? 0 : Math.max(-.6, Math.min(1, box.top / innerHeight));
     // The entrance starts farther from the near glass, then approaches the table as it scrolls into view.
     const approach = reduced.matches ? 0 : Math.max(0, Math.min(1, box.top / innerHeight));
@@ -199,8 +199,7 @@
     depth += (goalDepth - depth) * easing;
     entrance ??= goalEntrance;
     entrance += (goalEntrance - entrance) * easing;
-    const side = section.dataset.opticalSide;
-    const aimX = reduced.matches ? 0 : status === "success" && side ? (side === "left" ? -.9 : .9) : status ? 0 : targetX;
+    const aimX = reduced.matches || status ? 0 : targetX;
     const aimY = reduced.matches || status ? 0 : targetY;
     pointerX += (aimX - pointerX) * easing;
     pointerY += (aimY - pointerY) * easing;
@@ -218,7 +217,7 @@
 
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }).observe(section);
   new ResizeObserver(schedule).observe(canvas);
-  new MutationObserver(schedule).observe(section, { attributeFilter: ["class", "data-analysis-state", "data-showcase", "data-optical-side"] });
+  new MutationObserver(schedule).observe(section, { attributeFilter: ["class", "data-analysis-state", "data-showcase"] });
   window.addEventListener("scroll", schedule, { passive: true });
   section.addEventListener("pointermove", event => {
     if (event.pointerType !== "mouse" || reduced.matches || section.dataset.analysisState) return;

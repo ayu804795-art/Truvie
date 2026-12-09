@@ -8,14 +8,15 @@
   const description = section.querySelector(".gallery-description");
   const sourceLink = section.querySelector(".gallery-source");
   const criterionPanel = section.querySelector(".gallery-criterion");
-  const reviewCriterion = section.querySelector(".gallery-review-criterion");
+  const galleryIntro = section.querySelector(".gallery-intro");
+  const introHeading = galleryIntro.querySelector("h2");
+  const introCopy = galleryIntro.querySelector(".gallery-intro-copy");
+  const initialIntroHeading = introHeading.textContent;
+  const initialIntroCopy = introCopy.textContent;
+  const galleryReturn = section.querySelector(".gallery-return");
   const disclosure = section.querySelector(".gallery-disclosure");
   const exampleDisclosure = disclosure.textContent;
-  const perspective = section.querySelector(".gallery-perspective");
-  const discover = perspective.querySelector(".gallery-perspective-next");
-  const statusMessage = perspective.querySelector(".discovery-gallery-status");
   const heading = section.querySelector("#promise-title");
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   // Product types are comparison examples. Verified catalog records can supply their own imagery.
   const samples = {
@@ -161,7 +162,8 @@
       return card;
     });
     stack.replaceChildren(...cards.map(card => card.button));
-    context.textContent = "화장품을 선택해 추천 이유를 살펴보세요.";
+    const { title, criterion } = criteria.discoveredPerspective;
+    context.textContent = title + " 제품을 고를 때는 ‘" + criterion.replace(/\.$/, "") + "’ 기준으로 비교해 보세요.";
     disclosure.textContent = "제조사가 공개한 제품 특성을 선택 기준과 비교했어요. 실제 사용감과 효과는 개인마다 다를 수 있어요.";
     disclosure.hidden = false;
     const labels = criteria.productSelectionCriteria.selected.map(item => item.label);
@@ -170,90 +172,54 @@
     section.querySelector(".gallery-return").hidden = true;
     results.classList.remove("gallery-reveal");
     select(center);
-    perspective.hidden = true;
     results.hidden = false;
     section.setAttribute("aria-labelledby", heading.id);
   }
 
+  section.addEventListener("truvie:prepare-products", event => {
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    const stopped = new Promise(resolve => controller.signal.addEventListener("abort", () => resolve(null), { once: true }));
+    const products = Promise.race([prepareProducts(event.detail.criteria, controller.signal), stopped])
+      .catch(() => null)
+      .finally(() => {
+        clearTimeout(timeout);
+        if (pending === controller) pending = undefined;
+      });
+    event.detail.respondWith(products);
+  });
+
   section.addEventListener("truvie:discovery-reset", () => {
     pending?.abort();
+    section.classList.remove("is-entering-showcase", "is-reentering-gallery", "is-curating-entry");
     results.hidden = true;
+    galleryIntro.hidden = false;
+    introHeading.textContent = initialIntroHeading;
+    introCopy.textContent = initialIntroCopy;
+    galleryReturn.hidden = false;
+    section.setAttribute("aria-labelledby", "gallery-intro-title");
     delete section.dataset.showcase;
     cards = [];
     stack.replaceChildren();
-    statusMessage.hidden = true;
-  });
-  section.addEventListener("truvie:discover-products", async event => {
-    if (pending || perspective.hidden) return;
-    const request = new AbortController();
-    pending = request;
-    const startingHash = location.hash;
-    const hadFocus = perspective.contains(document.activeElement);
-    discover.setAttribute("aria-disabled", "true");
-    discover.classList.add("is-focusing");
-    statusMessage.hidden = true;
-    let timeout;
-    const stop = new Promise(resolve => {
-      request.signal.addEventListener("abort", () => resolve([]), { once: true });
-      timeout = setTimeout(() => resolve(null), 7000);
-    });
-    const animations = [];
-    try {
-      const products = await Promise.race([prepareProducts(event.detail, request.signal), stop]);
-      clearTimeout(timeout);
-      if (request.signal.aborted || perspective.hidden || location.hash !== startingHash) return;
-      if (products === null) throw new Error("Recommendation request timed out");
-      if (!products.length) {
-        statusMessage.textContent = "현재 표시할 수 있는 추천 제품이 없어요. 확인한 선택 기준은 이 화면에 남아 있어요.";
-        statusMessage.hidden = false;
-        return;
-      }
-      if (!reducedMotion.matches) {
-        section.classList.add("is-darkening-room");
-        const easing = "cubic-bezier(.22, 1, .36, 1)";
-        animations.push(perspective.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing, fill: "forwards" }));
-        const backdrop = section.animate([
-          { backgroundColor: "#d1dfe8" }, { backgroundColor: "#101e2b" },
-        ], { delay: 250, duration: 650, easing, fill: "both" });
-        animations.push(backdrop);
-        await backdrop.finished;
-      }
-      if (request.signal.aborted || perspective.hidden || location.hash !== startingHash) return;
-      section.classList.add("is-entering-showcase");
-      stack.inert = true;
-      mountShowcase(products, event.detail);
-      if (hadFocus && (document.activeElement === discover || document.activeElement === document.body)) {
-        heading.focus({ preventScroll: true });
-      }
-      const entrance = section.getAnimations({ subtree: true }).filter(animation => animation.animationName?.startsWith("showcase-"));
-      await Promise.allSettled(entrance.map(animation => animation.finished));
-    } catch {
-      if (!request.signal.aborted && !perspective.hidden) {
-        statusMessage.textContent = "추천 제품을 불러오지 못했어요. 확인한 선택 기준은 이 화면에 남아 있어요.";
-        statusMessage.hidden = false;
-      }
-    } finally {
-      request.abort();
-      clearTimeout(timeout);
-      animations.forEach(animation => animation.cancel());
-      discover.removeAttribute("aria-disabled");
-      discover.classList.remove("is-focusing");
-      section.classList.remove("is-entering-showcase");
-      section.classList.remove("is-darkening-room");
-      stack.inert = false;
-      pending = null;
-    }
   });
 
-  reviewCriterion.addEventListener("click", () => {
-    if (pending) return;
-    delete section.dataset.showcase;
-    section.dataset.analysisState = "success";
-    results.hidden = true;
-    perspective.hidden = false;
-    section.setAttribute("aria-labelledby", "gallery-perspective-title");
-    section.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
-    discover.focus({ preventScroll: true });
+  section.addEventListener("truvie:show-recommendations", event => {
+    const { products, analysis, message } = event.detail;
+    if (products?.length) {
+      galleryIntro.hidden = true;
+      mountShowcase(products, analysis);
+    } else {
+      section.dataset.analysisState = "unavailable";
+      section.setAttribute("aria-labelledby", introHeading.id);
+      delete section.dataset.showcase;
+      introHeading.textContent = "피부 분석을 다시 확인해 주세요.";
+      introCopy.textContent = message;
+      galleryIntro.hidden = false;
+      results.hidden = true;
+      galleryReturn.hidden = true;
+    }
   });
 
   stack.addEventListener("keydown", event => {
