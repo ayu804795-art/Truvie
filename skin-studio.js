@@ -4,7 +4,9 @@
   const entry = document.querySelector(".concern-next");
   const intake = find(".studio-intake");
   const concern = find(".studio-concern");
+  const concernGuide = find("#studio-concern-guide");
   const concernMeasure = concern.cloneNode();
+  concernMeasure.removeAttribute("aria-describedby");
   concernMeasure.removeAttribute("id");
   concernMeasure.removeAttribute("placeholder");
   concernMeasure.classList.add("studio-concern-measure");
@@ -197,8 +199,10 @@
     return categories.filter(button => button.getAttribute("aria-pressed") === "true");
   }
 
-  function syncStart() {
-    start.disabled = !concern.value.trim() && !selectedCategories().some(button => button.dataset.topic !== "other");
+  function clearConcernGuide() {
+    if (!concern.value.trim()) return;
+    concernGuide.hidden = true;
+    concern.removeAttribute("aria-invalid");
   }
 
   function syncPlaceholder() {
@@ -330,7 +334,6 @@
     intake.hidden = false;
     processing.hidden = true;
     studio.setAttribute("aria-labelledby", "studio-title");
-    syncStart();
     if (reducedMotion.matches) {
       window.truvieVisitSection(studio, { animate: false });
       return;
@@ -477,10 +480,9 @@
       flip(button);
       resetAnalysis();
       syncPlaceholder();
-      syncStart();
     });
   }
-  concern.addEventListener("input", syncStart);
+  concern.addEventListener("input", clearConcernGuide);
   concern.addEventListener("input", resetAnalysis);
   concern.addEventListener("input", sizeConcern);
   let concernWidth = 0;
@@ -492,11 +494,17 @@
   concern.addEventListener("compositionstart", () => { composing = true; });
   concern.addEventListener("compositionend", () => {
     composing = false;
-    syncStart();
+    clearConcernGuide();
   });
   intake.addEventListener("submit", async event => {
     event.preventDefault();
-    if (composing || start.disabled || starting) return;
+    if (composing || starting) return;
+    if (!concern.value.trim()) {
+      concernGuide.hidden = false;
+      concern.setAttribute("aria-invalid", "true");
+      concern.focus({ preventScroll: true });
+      return;
+    }
     starting = true;
     clearProximity();
     resetAnalysis();
@@ -610,5 +618,4 @@
     productSection.classList.remove("is-reentering-gallery", "is-entering-showcase");
   });
   syncPlaceholder();
-  syncStart();
 })();

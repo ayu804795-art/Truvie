@@ -415,3 +415,23 @@ main .skin-studio[id] { scroll-margin-top: 0; }
 /* SECTION 04 scene fallback. */
 .skin-studio { background-color: #a5bbc9; }
 .skin-studio::before { background: transparent; }
+
+.studio-concern-guide {
+  margin: 8px 0 0;
+  color: #294c63;
+  font-size: .875rem;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.studio-intake .studio-concern[aria-invalid="true"] {
+  border-bottom-color: #345f7c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio-concern-guide:not([hidden]) {
+    animation: studio-concern-guide-in 650ms ease-out both;
+  }
+}
+@keyframes studio-concern-guide-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
