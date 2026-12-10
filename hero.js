@@ -1,4 +1,27 @@
 const hero = document.querySelector(".hero");
+const heroReveal = hero.closest(".hero-reveal");
+const heroRevealStage = hero.parentElement;
+const heroProductMedia = heroRevealStage.querySelector(".hero-product-media");
+const heroProductVideos = [...heroProductMedia.querySelectorAll("video")];
+const heroPullbackSteps = 5;
+const heroPullbackEnd = .96;
+const heroExteriorStop = heroPullbackEnd * (heroPullbackSteps - 1) / heroPullbackSteps;
+let playingProduct = null;
+
+function syncHeroProductPlayback(progress) {
+  const viewportHeight = window.innerHeight;
+  const stage = heroRevealStage.getBoundingClientRect();
+  const secondScene = reducedMotion.matches
+    ? heroProductVideos[1].getBoundingClientRect().top < viewportHeight * .6
+    : progress >= .79;
+  const visible = progress >= .05 && stage.bottom > 0 && stage.top < viewportHeight && !document.hidden;
+  const next = visible ? heroProductVideos[Number(secondScene)] : null;
+  if (next === playingProduct) return;
+  playingProduct?.pause();
+  playingProduct = next;
+  if (next && !next.ended) next.play().catch(() => {});
+}
+
 const header = document.querySelector(".site-header");
 const story = document.querySelector(".brand-story");
 const question = story.querySelector(".perspective");
@@ -592,6 +615,50 @@ function paintSharedArt(connectionProgress, connectionTop, width, height) {
   return zoom;
 }
 
+function paintHeroReveal() {
+  if (reducedMotion.matches) return 1;
+
+  const width = heroRevealStage.clientWidth;
+  const height = heroRevealStage.clientHeight;
+  const travel = heroReveal.offsetHeight - height;
+  const sceneProgress = clamp(-heroReveal.getBoundingClientRect().top / Math.max(1, travel));
+  const progress = clamp(sceneProgress / heroExteriorStop);
+  const pullback = ramp(progress, .06, .96);
+  const interiorReveal = ramp(progress, .20, .75);
+  const exteriorReveal = ramp(progress, .75, .98);
+  const mediaHeight = heroProductMedia.clientHeight;
+  const safeTop = headerWordmark.parentElement.getBoundingClientRect().bottom + 8;
+  const safeBottom = height - 12;
+  const finalScale = Math.min(1.3, (safeBottom - safeTop) / Math.max(1, mediaHeight));
+  const openingScale = Math.max(finalScale, Math.min(1.55 * finalScale, 1280 / Math.max(1, mediaHeight)));
+  const mediaScale = mix(openingScale, finalScale, pullback);
+  const centerShift = (safeTop + safeBottom - height) * .5 * pullback;
+  const focalOffset = -.19 * mediaHeight;
+  const waterlineY = focalOffset * mediaScale * pullback + centerShift;
+  const style = heroRevealStage.style;
+
+  style.setProperty("--hero-media-scale", mediaScale);
+  style.setProperty("--hero-media-y", px(-focalOffset * mediaScale * (1 - pullback) + centerShift));
+  style.setProperty("--hero-field-x", px(mix(width * 1.3, width * .15, pullback)));
+  style.setProperty("--hero-field-y", px(mix(height * 1.55, height * .12, pullback)));
+  style.setProperty("--hero-field-center", px(height / 2 + waterlineY));
+  style.setProperty("--hero-copy-visibility", 1 - ramp(progress, .035, .23));
+  style.setProperty("--hero-interior-opacity", 1 - ramp(progress, .07, .65));
+  style.setProperty("--hero-interior-scale", mix(1, .37, pullback));
+  style.setProperty("--hero-zoom-visibility", progress >= .65 ? "hidden" : "visible");
+  style.setProperty("--hero-scene-opacity", ramp(progress, .015, .28));
+  style.setProperty("--hero-waterline-opacity", ramp(progress, .03, .19) * (1 - ramp(progress, .37, .76)));
+  style.setProperty("--hero-waterline-y", px(waterlineY));
+  style.setProperty("--hero-waterline-scale", mix(1.55, .25, pullback));
+  style.setProperty("--hero-product-opacity", ramp(progress, .10, .73));
+  style.setProperty("--hero-media-top", mix(mix(28, 24, interiorReveal), 0, exteriorReveal) + "%");
+  style.setProperty("--hero-media-bottom", mix(mix(40, 76, interiorReveal), 100, exteriorReveal) + "%");
+  style.setProperty("--hero-media-feather", mix(3, 0, exteriorReveal) + "%");
+  style.setProperty("--hero-type-reveal", ramp(progress, .83, .99));
+  style.setProperty("--hero-second-scene", ramp(sceneProgress, .81, .95));
+  return sceneProgress;
+}
+
 let renderFrame = 0;
 function render() {
   renderFrame = 0;
@@ -606,6 +673,7 @@ function render() {
   const readProgress = scrollRange > 0 ? clamp(scrollTop / scrollRange) : 0;
   backToTop.style.setProperty("--read-progress", `${readProgress * 100}%`);
   updateCurrentHeaderLink();
+  syncHeroProductPlayback(paintHeroReveal());
   if (!storyViewport.matches) return;
 
   const width = art.clientWidth;
@@ -639,14 +707,123 @@ function syncStoryMotion() {
   render();
 }
 
+const heroWheelGap = 165;
+let heroPullbackFrame = 0;
+let heroStepIndex = 0;
+let queuedHeroSteps = 0;
+let heroTouchStart = null;
+let lastHeroWheelTime = -Infinity;
+let lastHeroWheelDirection = 0;
+let capturedHeroWheel = false;
+
+function playHeroPullbackStep() {
+  if (reducedMotion.matches) return false;
+  if (heroPullbackFrame) {
+    if (heroStepIndex + queuedHeroSteps < heroPullbackSteps) queuedHeroSteps++;
+    return true;
+  }
+
+  const scene = heroReveal.getBoundingClientRect();
+  const travel = heroReveal.offsetHeight - heroRevealStage.offsetHeight;
+  const start = -scene.top;
+  const finish = travel * heroPullbackEnd;
+  if (travel <= 0 || start < -1 || start >= finish - 2) return false;
+
+  const stepDistance = finish / heroPullbackSteps;
+  heroStepIndex = Math.min(heroPullbackSteps, 1 + Math.floor((start + 2) / stepDistance));
+  const distance = stepDistance * heroStepIndex - start;
+  const scrollStart = window.scrollY;
+  let lastFrame = performance.now();
+  let elapsed = 0;
+
+  function advance(now) {
+    elapsed += Math.min(100, Math.max(0, now - lastFrame));
+    lastFrame = now;
+    const progress = clamp(elapsed / 600);
+    const eased = progress * progress * (3 - 2 * progress);
+    window.scrollTo({ top: scrollStart + distance * eased, behavior: "instant" });
+    paintHeroReveal();
+
+    if (progress < 1) {
+      heroPullbackFrame = requestAnimationFrame(advance);
+      return;
+    }
+
+    heroPullbackFrame = 0;
+    if (queuedHeroSteps) {
+      queuedHeroSteps--;
+      playHeroPullbackStep();
+    }
+  }
+
+  heroPullbackFrame = requestAnimationFrame(advance);
+  return true;
+}
+
+window.addEventListener("wheel", event => {
+  if (event.defaultPrevented || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  const now = performance.now();
+  const direction = Math.sign(event.deltaY);
+  if (now - lastHeroWheelTime > heroWheelGap || direction !== lastHeroWheelDirection) {
+    capturedHeroWheel = direction > 0 && playHeroPullbackStep();
+  }
+  lastHeroWheelTime = now;
+  lastHeroWheelDirection = direction;
+  if (capturedHeroWheel || heroPullbackFrame) event.preventDefault();
+}, { passive: false });
+
+window.addEventListener("touchstart", event => {
+  const touch = event.touches[0];
+  heroTouchStart = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, captured: false } : null;
+}, { passive: true });
+
+window.addEventListener("touchmove", event => {
+  if (!heroTouchStart || event.touches.length !== 1 || !event.cancelable) return;
+  if (heroTouchStart.captured) {
+    event.preventDefault();
+    return;
+  }
+
+  const touch = event.touches[0];
+  const dx = touch.clientX - heroTouchStart.x;
+  const dy = heroTouchStart.y - touch.clientY;
+  if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+    heroTouchStart = null;
+    return;
+  }
+  if (dy > 8 && playHeroPullbackStep()) {
+    heroTouchStart.captured = true;
+    event.preventDefault();
+  }
+}, { passive: false });
+
+function clearHeroTouch() { heroTouchStart = null; }
+window.addEventListener("touchend", clearHeroTouch, { passive: true });
+window.addEventListener("touchcancel", clearHeroTouch, { passive: true });
+
+window.addEventListener("keydown", event => {
+  if (event.key === "Escape" && heroPullbackFrame) {
+    cancelAnimationFrame(heroPullbackFrame);
+    heroPullbackFrame = 0;
+    queuedHeroSteps = 0;
+    return;
+  }
+  if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target instanceof Element && event.target.closest("button, a, input, textarea, select, [contenteditable]")) return;
+  if (!["ArrowDown", "PageDown", " "].includes(event.key)) return;
+  if (event.repeat ? heroPullbackFrame : playHeroPullbackStep()) event.preventDefault();
+});
+
 window.addEventListener("scroll", scheduleRender, { passive: true });
 window.addEventListener("resize", scheduleRender);
 window.addEventListener("pageshow", scheduleRender);
+document.addEventListener("visibilitychange", scheduleRender);
 new ResizeObserver(scheduleRender).observe(document.body);
 backToTop.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "instant" : "smooth" });
 });
 storyViewport.addEventListener("change", syncStoryMotion);
+reducedMotion.addEventListener("change", scheduleRender);
 document.fonts.ready.then(scheduleRender);
 syncStoryMotion();
 
