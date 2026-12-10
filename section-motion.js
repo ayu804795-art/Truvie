@@ -16,7 +16,7 @@
     showWordmark();
   }
 
-  const sections = [...document.querySelectorAll("main section[id^='section-0']")];
+  const sections = [...document.querySelectorAll("main .hero, main section[id^='section-0']")];
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let active;
   let destination;
@@ -114,7 +114,7 @@
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("a[href^='#']");
-    const target = link?.hash === "#top" ? sections[0] : sections.find(section => "#" + section.id === link?.hash);
+    const target = link?.hash === "#top" ? sections[0] : sections.find(section => section.id && "#" + section.id === link?.hash);
     if (!target) return;
     event.preventDefault();
     window.truvieVisitSection(target, { hash: link.hash });

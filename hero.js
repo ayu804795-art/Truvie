@@ -1,8 +1,95 @@
 const hero = document.querySelector(".hero");
+const heroReveal = hero.closest(".hero-reveal");
+const heroRevealStage = hero.parentElement;
+const heroProductMedia = heroRevealStage.querySelector(".hero-product-media");
+const heroProductVideos = [...heroProductMedia.querySelectorAll("video")];
+const heroPullbackSteps = 5;
+const heroPullbackEnd = .96;
+const skinStep = heroPullbackSteps - 1;
+const heroExteriorStop = heroPullbackEnd * skinStep / heroPullbackSteps;
+const skinPreviewHold = 2400;
+const skinReadingHold = 2200;
+let creamTransitionAvailableAt = 0;
+let playingProduct = null;
+const heroProduct = heroProductMedia.closest(".hero-product");
+const productSkip = heroRevealStage.querySelector(".hero-product-skip");
+const productQRs = [...heroProduct.querySelectorAll(".hero-product-qr")];
+const productInfo = heroProduct.querySelector(".hero-product-info");
+const closeProductInfo = productInfo.querySelector(".hero-product-info-close");
+const productDetails = [...productInfo.querySelectorAll("article")];
+const productNext = productInfo.querySelector(".hero-product-next");
+let productLabelsVisible = [false, false];
+let openProductQR;
+
+function closeProductPanel(restoreFocus = false) {
+  productInfo.hidden = true;
+  heroProduct.classList.remove("is-info-open");
+  openProductQR?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) openProductQR?.focus({ preventScroll: true });
+  openProductQR = undefined;
+}
+
+function syncProductQR() {
+  productQRs.forEach((button, index) => {
+    const show = productLabelsVisible[index] && (index === 0 || heroProductVideos[index].ended);
+    if (!show && openProductQR === button) closeProductPanel();
+    button.hidden = !show;
+  });
+}
+
+heroProductVideos[1].addEventListener("ended", syncProductQR);
+productQRs.forEach((button, index) => {
+  button.addEventListener("click", () => {
+    if (openProductQR === button) {
+      closeProductPanel(true);
+      return;
+    }
+    closeProductPanel();
+    if (index === 0 && !reducedMotion.matches) {
+      cancelQueuedCream();
+      creamTransitionAvailableAt = Math.max(creamTransitionAvailableAt, performance.now() + skinReadingHold);
+    }
+    openProductQR = button;
+    button.setAttribute("aria-expanded", "true");
+    productDetails.forEach((details, item) => { details.hidden = index !== item; });
+    productNext.hidden = index !== 0;
+    productInfo.querySelector(".hero-product-analysis").dataset.product = productDetails[index].id;
+    productInfo.hidden = false;
+    heroProduct.classList.add("is-info-open");
+    closeProductInfo.focus({ preventScroll: true });
+  });
+});
+closeProductInfo.addEventListener("click", () => closeProductPanel(true));
+heroProduct.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !productInfo.hidden) {
+    event.preventDefault();
+    closeProductPanel(true);
+  }
+});
+
+function syncHeroProductPlayback(progress) {
+  const viewportHeight = window.innerHeight;
+  const stage = heroRevealStage.getBoundingClientRect();
+  const secondScene = reducedMotion.matches
+    ? heroProductVideos[1].getBoundingClientRect().top < viewportHeight * .6
+    : progress >= .79;
+  const visible = progress >= .05 && stage.bottom > 0 && stage.top < viewportHeight && !document.hidden;
+  productSkip.hidden = !visible || progress < .10;
+  const firstLabel = heroProductVideos[0].getBoundingClientRect();
+  productLabelsVisible = reducedMotion.matches
+    ? [visible && firstLabel.top < viewportHeight && firstLabel.bottom > 0, visible && secondScene]
+    : [visible && progress >= .75 && progress < .81, visible && progress >= .94];
+  syncProductQR();
+  const next = visible ? heroProductVideos[Number(secondScene)] : null;
+  if (next === playingProduct) return;
+  playingProduct?.pause();
+  playingProduct = next;
+  if (next && !next.ended) next.play().catch(() => {});
+}
+
 const header = document.querySelector(".site-header");
 const footer = document.querySelector(".site-footer");
 const story = document.querySelector(".brand-story");
-const question = story.querySelector(".perspective");
 const connection = story.querySelector(".experience");
 const promise = story.querySelector("#section-05");
 const art = story.querySelector(".story-art");
@@ -24,552 +111,12 @@ const mix = (from, to, amount) => from + (to - from) * amount;
 const px = value => `${value.toFixed(2)}px`;
 
 
-const concernButtons = [...question.querySelectorAll(".concern-choice")];
-const concernAnnouncement = question.querySelector(".concern-announcement");
-const concernDescriptions = [...question.querySelectorAll(".concern-description")];
-const concernPicker = question.querySelector(".concern-picker");
-const concernFrame = question.querySelector(".concern-frame");
-const concernAction = question.querySelector(".concern-action");
-const concernCTA = concernAction.querySelector(".concern-next");
-const ctaLight = concernAction.querySelector(".concern-connector-light > span");
-let concernSelection = 0;
-let ctaEffect;
-let ctaApproachPulse;
-let ctaWithinReach;
-let ctaMouseInput = false;
-let ctaClickFlash;
-const concernRows = concernButtons.map(button => button.parentElement);
-const concernHover = matchMedia("(any-hover: hover) and (any-pointer: fine)");
-const desktopConcernMotion = matchMedia("(min-width: 1024px) and (pointer: fine)");
-const concernReach = 100;
-const ctaReach = 120;
-let concernPointer;
-let proximityRow = -1;
-let proximityFrame = 0;
-const concernLayers = [...concernFrame.querySelectorAll(".concern-frame-layer")];
-let concernLayerAnimations = [];
-let concernFrameGlow;
-const concernConnections = question.querySelector(".concern-connections");
-const stackedConcerns = window.matchMedia("(max-width: 767px)");
-const concernPaths = concernButtons.map(() => {
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("pathLength", "1");
-  concernConnections.append(path);
-  return path;
-});
-const concernBorderLights = concernRows.map(row => {
-  const namespace = "http://www.w3.org/2000/svg";
-  const light = document.createElementNS(namespace, "svg");
-  light.setAttribute("class", "concern-hover-light");
-  light.setAttribute("aria-hidden", "true");
-  light.setAttribute("focusable", "false");
-  // Each dash ends at the same point, giving the moving stroke a tapered tail.
-  for (const [length, opacity] of [[.17, .08], [.14, .11], [.11, .14], [.08, .17], [.05, .22], [.024, .36]]) {
-    const path = document.createElementNS(namespace, "path");
-    path.setAttribute("pathLength", "1");
-    path.style.setProperty("--light-length", length + "px");
-    path.style.setProperty("--light-gap", 1 - length + "px");
-    path.style.setProperty("--light-end", length - 1 + "px");
-    path.style.opacity = opacity;
-    light.append(path);
-  }
-  row.append(light);
-  return light;
-});
-const concernGrid = question.querySelector(".perspective-grid");
-const gridProximity = concernGrid.querySelector(".grid-proximity");
-const gridConnection = concernGrid.querySelector(".grid-connection-light");
-const gridFlows = [
-  { vertical: true, reverse: false, lane: .51, start: .02, length: 92, speed: 43, phase: -1 },
-  { vertical: false, reverse: true, lane: .36, start: .03, length: 74, speed: 34, phase: -3.2 },
-  { vertical: true, reverse: true, lane: .9, start: .4, length: 106, speed: 37, phase: -5.3 },
-].map((flow, index) => {
-  const element = document.createElement("span");
-  element.className = "grid-flow" + (flow.vertical ? " is-vertical" : "");
-  element.toggleAttribute("data-desktop", index > 1);
-  element.style.setProperty("--grid-trail", flow.length + "px");
-  element.style.setProperty("--grid-phase", flow.phase + "s");
-  concernGrid.append(element);
-  return { ...flow, element };
-});
-const gridPulses = [
-  { x: .38, y: .22, duration: 5.4, phase: -1.4 },
-  { x: .66, y: .56, duration: 7.2, phase: -4 },
-  { x: .86, y: .76, duration: 6.1, phase: -2.5 },
-].map((pulse, index) => {
-  const element = document.createElement("span");
-  element.className = "grid-pulse";
-  element.toggleAttribute("data-desktop", index > 1);
-  element.style.setProperty("--grid-duration", pulse.duration + "s");
-  element.style.setProperty("--grid-phase", pulse.phase + "s");
-  concernGrid.append(element);
-  return { ...pulse, element };
-});
-let gridVisible = false;
-let gridConnectionAnimation;
-let selectedConcern = -1;
-
-function positionGridLights() {
-  const { width, height } = concernGrid.getBoundingClientRect();
-  // These origins and pitches match the two existing repeating gradients.
-  const line = (size, fraction, origin, pitch) => origin + pitch * Math.max(0,
-    Math.min(Math.floor((size - origin) / pitch), Math.round((size * fraction - origin) / pitch)));
-  for (const { vertical, reverse, lane, start, speed, element } of gridFlows) {
-    const size = vertical ? height : width;
-    const travel = Math.min(size, vertical ? 330 : 260);
-    const from = size * start + (reverse ? travel : 0);
-    const across = vertical ? line(width, lane, 86.5, 129) : line(height, lane, 25.5, 37);
-    element.style.left = (vertical ? across - .5 : from) + "px";
-    element.style.top = (vertical ? from : across - .5) + "px";
-    element.style.setProperty("--grid-travel-x", (vertical ? 0 : travel * (reverse ? -1 : 1)) + "px");
-    element.style.setProperty("--grid-travel-y", (vertical ? travel * (reverse ? -1 : 1) : 0) + "px");
-    element.style.setProperty("--grid-duration", Math.max(1, travel / speed) + "s");
-  }
-  for (const { x, y, element } of gridPulses) {
-    element.style.left = line(width, x, 86.5, 129) + "px";
-    element.style.top = line(height, y, 25.5, 37) + "px";
-  }
-}
-
-function syncConcernGrid() {
-  const running = gridVisible && !document.hidden && !reducedMotion.matches;
-  concernGrid.classList.toggle("is-grid-running", running);
-  if (!running) gridConnectionAnimation?.cancel();
-}
-
-function lightConcernConnection(path) {
-  gridConnectionAnimation?.cancel();
-  if (!path || !concernGrid.classList.contains("is-grid-running")) return;
-  const grid = concernGrid.getBoundingClientRect();
-  const origin = concernConnections.getBoundingClientRect();
-  const length = path.getTotalLength();
-  const halfPatch = gridConnection.offsetWidth / 2;
-  const positions = Array.from({ length: 9 }, (_, index) => {
-    const phase = index / 8;
-    const point = path.getPointAtLength(length * (1 - (1 - phase) ** 3));
-    const x = origin.left + point.x - grid.left;
-    // The original grid only occupies the right side; light its nearest visible edge.
-    const projected = Math.max(32, x);
-    return {
-      offset: phase * .58,
-      transform: `translate(${projected - halfPatch}px, ${origin.top + point.y - grid.top - halfPatch}px)`,
-      opacity: index === 0 ? 0 : x < 32 ? .55 : .82,
-    };
-  });
-  positions.push({ ...positions.at(-1), offset: 1, opacity: 0 });
-  gridConnectionAnimation = gridConnection.animate(positions, {
-    delay: 100, duration: 950,
-  });
-}
-
-function cancelCTAEffect() {
-  ctaEffect?.cancel();
-  ctaEffect = undefined;
-  concernAction.classList.remove("is-activating-corners");
-}
-
-function resetCTAProximity() {
-  ctaApproachPulse?.cancel();
-  ctaApproachPulse = undefined;
-  ctaWithinReach = undefined;
-  concernCTA.style.removeProperty("--cta-pointer-glow");
-  concernCTA.classList.remove("is-cta-near", "is-cta-hovered");
-}
-
-function updateCTAProximity(inView, pointerInSection) {
-  if (!inView || !concernAction.classList.contains("is-proximity-ready") ||
-      question.classList.contains("is-opening-survey") || document.hidden) {
-    if (ctaWithinReach !== undefined) resetCTAProximity();
-    return;
-  }
-
-  let distance = Infinity;
-  if (ctaMouseInput && pointerInSection && concernHover.matches) {
-    const rect = concernCTA.getBoundingClientRect();
-    if (rect.bottom > 0 && rect.top < window.innerHeight) {
-      distance = Math.hypot(
-        Math.max(0, rect.left - concernPointer.x, concernPointer.x - rect.right),
-        Math.max(0, rect.top - concernPointer.y, concernPointer.y - rect.bottom),
-      );
-    }
-  }
-
-  const near = distance < ctaReach;
-  const hovering = distance === 0 && concernCTA.matches(":hover");
-  const strength = hovering ? 1 : .82 * Math.sqrt(Math.max(0, 1 - distance / ctaReach));
-  concernCTA.style.setProperty("--cta-pointer-glow", strength);
-  concernCTA.classList.toggle("is-cta-near", near);
-  concernCTA.classList.toggle("is-cta-hovered", hovering);
-
-  if (near) {
-    if (ctaWithinReach !== true && !reducedMotion.matches) {
-      ctaApproachPulse = concernCTA.animate([
-        { "--cta-approach-pulse": 0 },
-        { "--cta-approach-pulse": 1, offset: .3 },
-        { "--cta-approach-pulse": 0 },
-      ], { duration: 520, easing: "ease-out" });
-    }
-    ctaWithinReach = true;
-  } else {
-    ctaApproachPulse?.cancel();
-    ctaApproachPulse = undefined;
-    if (distance >= ctaReach + 8 || ctaWithinReach === undefined) ctaWithinReach = false;
-  }
-}
-
-function enableCTAProximity() {
-  concernAction.classList.add("is-proximity-ready");
-  scheduleConcernProximity();
-}
-
-async function activateCTA(selection, quicker) {
-  concernAction.classList.add("is-connector-visible", "is-illuminated");
-  enableCTAProximity();
-  if (!reducedMotion.matches) {
-    const tail = ctaLight.offsetHeight;
-    const travel = ctaLight.parentElement.clientHeight;
-    ctaEffect = ctaLight.animate([
-      { transform: `translateY(${-tail}px)`, opacity: .72 },
-      { transform: `translateY(${travel - tail}px)`, opacity: 1 },
-    ], { duration: quicker ? 300 : 450, easing: "linear" });
-    await ctaEffect.finished.catch(() => {});
-    if (selection !== concernSelection) return;
-  }
-
-  if (reducedMotion.matches) return;
-  concernAction.classList.add("is-activating-corners");
-  ctaEffect = concernCTA.animate([
-    { "--concern-corner-energy": 0 },
-    { "--concern-corner-energy": 1, offset: .32 },
-    { "--concern-corner-energy": 0 },
-  ], { duration: 620, easing: "ease-in-out" });
-  await ctaEffect.finished.catch(() => {});
-  if (selection === concernSelection) {
-    cancelCTAEffect();
-  }
-}
-
-concernCTA.addEventListener("click", event => {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  cancelCTAEffect();
-  resetCTAProximity();
-  ctaClickFlash?.cancel();
-  if (reducedMotion.matches) return;
-  ctaClickFlash = concernCTA.animate([
-    { "--cta-click-energy": .45 },
-    { "--cta-click-energy": 1, offset: .17 },
-    { "--cta-click-energy": 0 },
-  ], { duration: 520, easing: "ease-out" });
-});
-
-new ResizeObserver(positionGridLights).observe(concernGrid);
-new IntersectionObserver(([entry]) => {
-  gridVisible = entry.isIntersecting;
-  syncConcernGrid();
-}).observe(question);
-document.addEventListener("visibilitychange", syncConcernGrid);
-document.addEventListener("visibilitychange", () => {
-  ctaMouseInput = false;
-  resetCTAProximity();
-});
-reducedMotion.addEventListener("change", syncConcernGrid);
-
-function updateConcernProximity() {
-  proximityFrame = 0;
-  const withinView = question.getBoundingClientRect();
-  const inView = withinView.bottom > 0 && withinView.top < window.innerHeight &&
-    !hero.classList.contains("is-portal-active");
-  const focused = document.activeElement?.matches(":focus-visible")
-    ? concernButtons.indexOf(document.activeElement) : -1;
-  const pointerInSection = concernPointer && concernPointer.x >= withinView.left &&
-    concernPointer.x <= withinView.right && concernPointer.y >= withinView.top && concernPointer.y <= withinView.bottom;
-  updateCTAProximity(inView, pointerInSection);
-  const distances = inView && pointerInSection ? concernButtons.map(button => {
-    const rect = button.getBoundingClientRect();
-    return Math.hypot(
-      Math.max(0, rect.left - concernPointer.x, concernPointer.x - rect.right),
-      Math.max(0, rect.top - concernPointer.y, concernPointer.y - rect.bottom),
-    );
-  }) : [];
-  const eligible = index => index >= 0 && index !== selectedConcern &&
-    !concernButtons[index].hasAttribute("data-hover-reset");
-  let next = -1;
-  let distance = concernReach;
-  if (inView && (distances[selectedConcern] !== 0 || eligible(focused))) {
-    for (const [index, value] of distances.entries()) {
-      if (eligible(index) && value < distance) {
-        next = index;
-        distance = value;
-      }
-    }
-    if (distance > 0 && eligible(focused)) {
-      next = focused;
-      distance = 0;
-    } else if (distance > 0 && next !== -1 && eligible(proximityRow) &&
-        distances[proximityRow] < Math.min(concernReach, distance + 8)) {
-      next = proximityRow;
-      distance = distances[next];
-    }
-  }
-
-  if (proximityRow !== next && proximityRow >= 0) {
-    const previous = concernRows[proximityRow];
-    previous.classList.remove("is-proximity-target");
-    previous.style.removeProperty("--concern-proximity");
-  }
-  proximityRow = next;
-  let gridStrength = 0;
-  if (next >= 0) {
-    const strength = (1 - distance / concernReach) ** 1.25;
-    concernRows[next].classList.add("is-proximity-target");
-    concernRows[next].style.setProperty("--concern-proximity", strength);
-    const card = concernButtons[next].getBoundingClientRect();
-    const grid = concernGrid.getBoundingClientRect();
-    const x = card.left + card.width / 2 - grid.left;
-    gridStrength = strength * (x >= 0 ? 1 : .45);
-    gridProximity.style.setProperty("--grid-focus-x", Math.max(32, x) + "px");
-    gridProximity.style.setProperty("--grid-focus-y", card.top + card.height / 2 - grid.top + "px");
-  }
-  gridProximity.classList.toggle("is-lit", next >= 0);
-  gridProximity.style.setProperty("--grid-proximity", gridStrength);
-  const frame = concernFrame.getBoundingClientRect();
-  const frameDistance = inView && pointerInSection ? Math.hypot(
-    Math.max(0, frame.left - concernPointer.x, concernPointer.x - frame.right),
-    Math.max(0, frame.top - concernPointer.y, concernPointer.y - frame.bottom),
-  ) : Infinity;
-  concernPicker.style.setProperty("--concern-frame-proximity", Math.max(0, 1 - frameDistance / 55));
-  if (!inView) concernPointer = undefined;
-}
-
-function scheduleConcernProximity() {
-  if (!proximityFrame) proximityFrame = requestAnimationFrame(updateConcernProximity);
-}
-
-function clearConcernPointer() {
-  concernPointer = undefined;
-  scheduleConcernProximity();
-}
-
-question.addEventListener("pointermove", event => {
-  if (event.pointerType !== "mouse" || !concernHover.matches) return;
-  ctaMouseInput = true;
-  concernPointer = { x: event.clientX, y: event.clientY };
-  scheduleConcernProximity();
-}, { passive: true });
-question.addEventListener("pointerdown", event => {
-  if (event.pointerType === "mouse") return;
-  ctaMouseInput = false;
-  resetCTAProximity();
-}, { passive: true });
-question.addEventListener("pointerleave", clearConcernPointer);
-question.addEventListener("pointercancel", clearConcernPointer);
-question.addEventListener("focusin", scheduleConcernProximity);
-question.addEventListener("focusout", scheduleConcernProximity);
-window.addEventListener("blur", clearConcernPointer);
-function refreshConcernProximity() {
-  if (concernPointer || proximityRow >= 0) scheduleConcernProximity();
-}
-window.addEventListener("scroll", refreshConcernProximity, { passive: true });
-window.addEventListener("resize", refreshConcernProximity);
-concernHover.addEventListener("change", clearConcernPointer);
-
-function positionConcernPaths() {
-  const origin = concernPicker.getBoundingClientRect();
-  const frame = concernFrame.getBoundingClientRect();
-  const cards = concernButtons.map(button => button.getBoundingClientRect());
-  const stacked = stackedConcerns.matches;
-  const targetY = frame.top - origin.top;
-  const gutter = stacked ? cards[0].right - origin.left + 8 :
-    (cards[0].right + cards[1].left) / 2 - origin.left;
-
-  concernPaths.forEach((path, index) => {
-    const card = cards[index];
-    const inset = .75;
-    const outline = `M ${inset} ${inset} H ${card.width - inset} V ${card.height - inset} H ${inset} Z`;
-    for (const stroke of concernBorderLights[index].children) stroke.setAttribute("d", outline);
-    const onRight = !stacked && index % 2 === 1;
-    const startX = (onRight ? card.left : card.right) - origin.left;
-    const startY = card.bottom - origin.top - 9;
-    const trackX = gutter + (stacked ? 0 : onRight ? 3 : -3);
-    const radius = 4;
-    const direction = Math.sign(trackX - startX);
-    const approach = `M ${startX} ${startY} H ${trackX - direction * radius} Q ${trackX} ${startY} ${trackX} ${startY + radius}`;
-    const entryX = frame.right - origin.left - 20;
-    const turnY = targetY - 10;
-    const arrival = stacked
-      ? `V ${turnY - radius} Q ${trackX} ${turnY} ${trackX - radius} ${turnY} H ${entryX + radius} Q ${entryX} ${turnY} ${entryX} ${turnY + radius} V ${targetY}`
-      : `V ${targetY}`;
-    path.setAttribute("d", approach + arrival);
-  });
-}
-
-const concernResize = new ResizeObserver(() => {
-  positionConcernPaths();
-  refreshConcernProximity();
-});
-for (const element of [concernPicker, concernFrame, ...concernButtons]) concernResize.observe(element);
-stackedConcerns.addEventListener("change", positionConcernPaths);
-positionConcernPaths();
-
-function displayConcernDetail(activeDetail) {
-  concernDescriptions.forEach((item, index) => {
-    if (index === activeDetail) item.removeAttribute("aria-hidden");
-    else item.setAttribute("aria-hidden", "true");
-  });
-  return concernAnalysis.describe(activeDetail);
-}
-
-function resetConcernSelection() {
-  // Invalidate any selection still waiting for its connector or answer to finish.
-  concernSelection += 1;
-  selectedConcern = -1;
-  concernFrame.classList.remove("has-answer");
-  concernFrame.inert = true;
-  cancelCTAEffect();
-  resetCTAProximity();
-  concernAction.classList.remove("is-connector-visible", "is-illuminated", "is-proximity-ready");
-  concernFrameGlow?.cancel();
-  concernLayerAnimations.forEach(animation => animation.cancel());
-  gridConnectionAnimation?.cancel();
-  concernButtons.forEach((choice, index) => {
-    choice.setAttribute("aria-pressed", "false");
-    choice.removeAttribute("data-hover-reset");
-    const path = concernPaths[index];
-    path.classList.remove("is-connected", "is-quick-connection");
-    path.getAnimations().forEach(animation => animation.cancel());
-  });
-  displayConcernDetail(0);
-  for (const detail of concernDescriptions) {
-    detail.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
-  }
-  concernAnalysis.morph(0, true);
-  concernAnnouncement.textContent = "";
-  clearConcernPointer();
-}
-question.addEventListener("truvie:portal-entry", resetConcernSelection);
-question.addEventListener("truvie:scroll-room-reset", resetConcernSelection);
-
-concernButtons.forEach((button, index) => {
-  button.addEventListener("pointerleave", () => {
-    button.removeAttribute("data-hover-reset");
-    scheduleConcernProximity();
-  });
-  button.addEventListener("click", async () => {
-    const selection = ++concernSelection;
-    const quicker = desktopConcernMotion.matches && selectedConcern !== -1 && selectedConcern !== index;
-    cancelCTAEffect();
-    concernFrameGlow?.cancel();
-    concernAction.classList.remove("is-connector-visible", "is-illuminated", "is-proximity-ready");
-    resetCTAProximity();
-    selectedConcern = selectedConcern === index ? -1 : index;
-    concernFrame.classList.remove("has-answer");
-    concernFrame.inert = true;
-    button.toggleAttribute("data-hover-reset", selectedConcern === -1);
-    scheduleConcernProximity();
-    for (const [item, choice] of concernButtons.entries()) {
-      choice.setAttribute("aria-pressed", String(item === selectedConcern));
-      concernPaths[item].classList.toggle("is-quick-connection", quicker && item === selectedConcern);
-      concernPaths[item].classList.toggle("is-connected", item === selectedConcern);
-    }
-    const path = concernPaths[selectedConcern];
-    lightConcernConnection(path);
-    if (path) {
-      // Flush the selected stroke's transition before waiting for the line to reach the answer.
-      void getComputedStyle(path).strokeDashoffset;
-      await Promise.allSettled(path.getAnimations().map(animation => animation.finished));
-      if (selection !== concernSelection) return;
-    }
-
-    const activeDetail = selectedConcern + 1;
-    const diagramSummary = displayConcernDetail(activeDetail);
-    if (path) {
-      concernFrame.classList.add("has-answer");
-      concernFrame.inert = false;
-    }
-    concernAnnouncement.textContent = [
-      concernDescriptions[activeDetail].textContent.trim(),
-      diagramSummary,
-    ].join(" ");
-    concernLayerAnimations.forEach(animation => animation.cancel());
-    if (!reducedMotion.matches) {
-      if (path) {
-        concernFrameGlow = concernFrame.animate([
-          { opacity: 0, "--concern-frame-energy": 0 },
-          { opacity: .86, "--concern-frame-energy": 1, offset: .42 },
-          { opacity: 1, "--concern-frame-energy": 0 },
-        ], { duration: 740, easing: "ease-out" });
-      }
-      concernLayerAnimations = concernLayers.map((layer, index) => layer.animate([
-        { transform: "translate(0, 0)" },
-        { transform: index === 0 ? "translate(-7px, -5px)" : "translate(7px, 5px)", offset: .55 },
-        { transform: "translate(0, 0)" },
-      ], { delay: 200, duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
-    }
-    const diagram = concernAnalysis.morph(activeDetail, reducedMotion.matches);
-    if (!path) return;
-    await Promise.allSettled([diagram, concernFrameGlow?.finished, ...concernLayerAnimations.map(animation => animation.finished)]);
-    if (selection === concernSelection) activateCTA(selection, quicker);
-  });
-});
-
-reducedMotion.addEventListener("change", () => {
-  resetCTAProximity();
-  scheduleConcernProximity();
-  if (!reducedMotion.matches) return;
-  concernLayerAnimations.forEach(animation => animation.cancel());
-  concernFrameGlow?.cancel();
-  concernAnalysis.finish();
-  cancelCTAEffect();
-});
-
 hero.addEventListener("truvie:section-enter", event => {
   if (event.detail.from && !reducedMotion.matches && !hero.classList.contains("is-portal-active")) {
     hero.classList.add("is-reentering");
   }
 });
 hero.addEventListener("truvie:section-leave", () => hero.classList.remove("is-reentering"));
-
-let roomActive = false;
-let roomRevealTimer;
-function syncConcernEntry() {
-  if (hero.classList.contains("is-portal-active") || question.classList.contains("is-portal-entry")) return;
-  const { top, bottom, height } = question.getBoundingClientRect();
-  const visible = Math.max(0, Math.min(bottom, innerHeight) - Math.max(top, 0));
-  const travel = clamp(visible / (Math.min(height, innerHeight) * .62 || 1));
-  if (visible === 0) question.classList.remove("is-entering");
-  const opening = reducedMotion.matches ? 1 : travel * travel * (3 - 2 * travel);
-  question.style.setProperty("--room-opening", opening);
-  const awaiting = !reducedMotion.matches && !question.classList.contains("is-entering");
-  question.classList.toggle("is-awaiting-entry", awaiting);
-
-  const atReadingLine = top <= innerHeight * .5 && bottom > innerHeight * .5;
-  if (!awaiting || (!roomActive && !atReadingLine) || travel < 1) {
-    clearTimeout(roomRevealTimer);
-    roomRevealTimer = undefined;
-  } else {
-    roomRevealTimer ??= setTimeout(() => {
-      roomRevealTimer = undefined;
-      question.classList.remove("is-awaiting-entry");
-      question.classList.add("is-scroll-room-entry", "is-entering");
-    }, 1800);
-  }
-}
-
-question.addEventListener("truvie:section-enter", () => {
-  roomActive = true;
-  syncConcernEntry();
-});
-question.addEventListener("truvie:section-leave", () => {
-  roomActive = false;
-  clearTimeout(roomRevealTimer);
-  roomRevealTimer = undefined;
-  if (hero.classList.contains("is-portal-active")) return;
-  question.classList.remove("is-entering", "is-portal-entry");
-  question.style.removeProperty("--entry-offset");
-  syncConcernEntry();
-});
-reducedMotion.addEventListener("change", syncConcernEntry);
-syncConcernEntry();
 
 function updateCurrentHeaderLink() {
   const readingLine = Math.min(90, window.innerHeight / 2);
@@ -614,6 +161,50 @@ function paintSharedArt(connectionProgress, connectionTop, width, height) {
   return zoom;
 }
 
+function paintHeroReveal() {
+  if (reducedMotion.matches) return 1;
+
+  const width = heroRevealStage.clientWidth;
+  const height = heroRevealStage.clientHeight;
+  const travel = heroReveal.offsetHeight - height;
+  const sceneProgress = clamp(-heroReveal.getBoundingClientRect().top / Math.max(1, travel));
+  const progress = clamp(sceneProgress / heroExteriorStop);
+  const pullback = ramp(progress, .06, .96);
+  const interiorReveal = ramp(progress, .20, .75);
+  const exteriorReveal = ramp(progress, .75, .98);
+  const mediaHeight = heroProductMedia.clientHeight;
+  const safeTop = headerWordmark.parentElement.getBoundingClientRect().bottom + 8;
+  const safeBottom = height - 12;
+  const finalScale = Math.min(1.3, (safeBottom - safeTop) / Math.max(1, mediaHeight));
+  const openingScale = Math.max(finalScale, Math.min(1.55 * finalScale, 1280 / Math.max(1, mediaHeight)));
+  const mediaScale = mix(openingScale, finalScale, pullback);
+  const centerShift = (safeTop + safeBottom - height) * .5 * pullback;
+  const focalOffset = -.19 * mediaHeight;
+  const waterlineY = focalOffset * mediaScale * pullback + centerShift;
+  const style = heroRevealStage.style;
+
+  style.setProperty("--hero-media-scale", mediaScale);
+  style.setProperty("--hero-media-y", px(-focalOffset * mediaScale * (1 - pullback) + centerShift));
+  style.setProperty("--hero-field-x", px(mix(width * 1.3, width * .15, pullback)));
+  style.setProperty("--hero-field-y", px(mix(height * 1.55, height * .12, pullback)));
+  style.setProperty("--hero-field-center", px(height / 2 + waterlineY));
+  style.setProperty("--hero-copy-visibility", 1 - ramp(progress, .035, .23));
+  style.setProperty("--hero-interior-opacity", 1 - ramp(progress, .07, .65));
+  style.setProperty("--hero-interior-scale", mix(1, .37, pullback));
+  style.setProperty("--hero-zoom-visibility", progress >= .65 ? "hidden" : "visible");
+  style.setProperty("--hero-scene-opacity", ramp(progress, .015, .28));
+  style.setProperty("--hero-waterline-opacity", ramp(progress, .03, .19) * (1 - ramp(progress, .37, .76)));
+  style.setProperty("--hero-waterline-y", px(waterlineY));
+  style.setProperty("--hero-waterline-scale", mix(1.55, .25, pullback));
+  style.setProperty("--hero-product-opacity", ramp(progress, .10, .73));
+  style.setProperty("--hero-media-top", mix(mix(28, 24, interiorReveal), 0, exteriorReveal) + "%");
+  style.setProperty("--hero-media-bottom", mix(mix(40, 76, interiorReveal), 100, exteriorReveal) + "%");
+  style.setProperty("--hero-media-feather", mix(3, 0, exteriorReveal) + "%");
+  style.setProperty("--hero-type-reveal", ramp(progress, .83, .99));
+  style.setProperty("--hero-second-scene", ramp(sceneProgress, .79, .96));
+  return sceneProgress;
+}
+
 let renderFrame = 0;
 function render() {
   renderFrame = 0;
@@ -629,9 +220,8 @@ function render() {
   backToTop.style.setProperty("--read-progress", `${readProgress * 100}%`);
   const footerClearance = Math.max(0, scroller.clientHeight - footer.getBoundingClientRect().top + 8);
   backToTop.style.setProperty("--footer-clearance", `${footerClearance}px`);
-  header.classList.toggle("is-compact", scrollTop > 65);
   updateCurrentHeaderLink();
-  syncConcernEntry();
+  syncHeroProductPlayback(paintHeroReveal());
   if (!storyViewport.matches) return;
 
   const width = art.clientWidth;
@@ -665,14 +255,180 @@ function syncStoryMotion() {
   render();
 }
 
+const heroWheelGap = 165;
+let heroPullbackFrame = 0;
+let heroStepIndex = 0;
+let queuedHeroSteps = 0;
+let heroTouchStart = null;
+let lastHeroWheelTime = -Infinity;
+let lastHeroWheelDirection = 0;
+let capturedHeroWheel = false;
+let creamRequested = false;
+let creamTimer;
+
+function cancelQueuedCream() {
+  clearTimeout(creamTimer);
+  creamTimer = undefined;
+  creamRequested = false;
+}
+
+function atSkinReveal() {
+  const travel = heroReveal.offsetHeight - heroRevealStage.offsetHeight;
+  if (travel <= 0) return false;
+  const progress = -heroReveal.getBoundingClientRect().top / travel;
+  return progress >= .75 && progress < .79;
+}
+
+function queueCreamTransition() {
+  creamRequested = true;
+  if (heroPullbackFrame || creamTimer !== undefined) return;
+  const remaining = Math.max(0, creamTransitionAvailableAt - performance.now());
+  creamTimer = setTimeout(() => {
+    cancelQueuedCream();
+    if (!document.hidden && atSkinReveal()) playHeroPullbackStep();
+  }, Math.ceil(remaining));
+}
+
+function cancelHeroPullback() {
+  cancelQueuedCream();
+  cancelAnimationFrame(heroPullbackFrame);
+  heroPullbackFrame = 0;
+  queuedHeroSteps = 0;
+  capturedHeroWheel = false;
+}
+
+productSkip.addEventListener("click", event => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  cancelHeroPullback();
+  closeProductPanel();
+});
+
+function playHeroPullbackStep() {
+  if (reducedMotion.matches) return false;
+  if (heroPullbackFrame) {
+    if (heroStepIndex === skinStep && atSkinReveal()) queueCreamTransition();
+    else if (heroStepIndex + queuedHeroSteps < skinStep) queuedHeroSteps++;
+    return true;
+  }
+
+  const scene = heroReveal.getBoundingClientRect();
+  const travel = heroReveal.offsetHeight - heroRevealStage.offsetHeight;
+  const start = -scene.top;
+  const finish = travel * heroPullbackEnd;
+  if (travel <= 0 || start < -1 || start >= finish - 2) return false;
+
+  const stepDistance = finish / heroPullbackSteps;
+  const nextStep = Math.min(heroPullbackSteps, 1 + Math.floor((start + 2) / stepDistance));
+  const switchingProduct = nextStep > skinStep;
+  if (switchingProduct) {
+    if (performance.now() < creamTransitionAvailableAt) {
+      queueCreamTransition();
+      return true;
+    }
+    cancelQueuedCream();
+  }
+
+  heroStepIndex = nextStep;
+  const duration = switchingProduct ? 1120 : 600;
+  const distance = stepDistance * heroStepIndex - start;
+  const scrollStart = window.scrollY;
+  let lastFrame = performance.now();
+  let elapsed = 0;
+
+  function advance(now) {
+    elapsed += Math.min(100, Math.max(0, now - lastFrame));
+    lastFrame = now;
+    const progress = clamp(elapsed / duration);
+    const eased = progress * progress * (3 - 2 * progress);
+    window.scrollTo({ top: scrollStart + distance * eased, behavior: "instant" });
+    paintHeroReveal();
+
+    if (progress < 1) {
+      heroPullbackFrame = requestAnimationFrame(advance);
+      return;
+    }
+
+    heroPullbackFrame = 0;
+    if (heroStepIndex === skinStep) {
+      creamTransitionAvailableAt = performance.now() + skinPreviewHold;
+      queuedHeroSteps = 0;
+      if (creamRequested) queueCreamTransition();
+    }
+    if (queuedHeroSteps) {
+      queuedHeroSteps--;
+      playHeroPullbackStep();
+    }
+  }
+
+  heroPullbackFrame = requestAnimationFrame(advance);
+  return true;
+}
+
+window.addEventListener("wheel", event => {
+  if (event.defaultPrevented || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  const now = performance.now();
+  const direction = Math.sign(event.deltaY);
+  if (direction < 0) cancelQueuedCream();
+  if (now - lastHeroWheelTime > heroWheelGap || direction !== lastHeroWheelDirection) {
+    capturedHeroWheel = direction > 0 && playHeroPullbackStep();
+  }
+  lastHeroWheelTime = now;
+  lastHeroWheelDirection = direction;
+  if (capturedHeroWheel || heroPullbackFrame) event.preventDefault();
+}, { passive: false });
+
+window.addEventListener("touchstart", event => {
+  const touch = event.touches[0];
+  heroTouchStart = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, captured: false } : null;
+}, { passive: true });
+
+window.addEventListener("touchmove", event => {
+  if (!heroTouchStart || event.touches.length !== 1 || !event.cancelable) return;
+  if (heroTouchStart.captured) {
+    event.preventDefault();
+    return;
+  }
+
+  const touch = event.touches[0];
+  const dx = touch.clientX - heroTouchStart.x;
+  const dy = heroTouchStart.y - touch.clientY;
+  if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+    heroTouchStart = null;
+    return;
+  }
+  if (dy < -8) cancelQueuedCream();
+  if (dy > 8 && playHeroPullbackStep()) {
+    heroTouchStart.captured = true;
+    event.preventDefault();
+  }
+}, { passive: false });
+
+function clearHeroTouch() { heroTouchStart = null; }
+window.addEventListener("touchend", clearHeroTouch, { passive: true });
+window.addEventListener("touchcancel", clearHeroTouch, { passive: true });
+
+window.addEventListener("keydown", event => {
+  if (["ArrowUp", "PageUp", "Home"].includes(event.key)) cancelQueuedCream();
+  if (event.key === "Escape" && (heroPullbackFrame || creamRequested)) {
+    cancelHeroPullback();
+    return;
+  }
+  if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target instanceof Element && event.target.closest("button, a, input, textarea, select, [contenteditable]")) return;
+  if (!["ArrowDown", "PageDown", " "].includes(event.key)) return;
+  if (event.repeat ? heroPullbackFrame || heroStepIndex === skinStep && !reducedMotion.matches && Math.abs(heroReveal.getBoundingClientRect().top + (heroReveal.offsetHeight - heroRevealStage.offsetHeight) * heroExteriorStop) < 3 : playHeroPullbackStep()) event.preventDefault();
+});
+
 window.addEventListener("scroll", scheduleRender, { passive: true });
 window.addEventListener("resize", scheduleRender);
 window.addEventListener("pageshow", scheduleRender);
+document.addEventListener("visibilitychange", scheduleRender);
 new ResizeObserver(scheduleRender).observe(document.body);
 backToTop.addEventListener("click", () => {
   window.truvieVisitSection(hero, { hash: "#top" });
 });
 storyViewport.addEventListener("change", syncStoryMotion);
+reducedMotion.addEventListener("change", scheduleRender);
 document.fonts.ready.then(scheduleRender);
 syncStoryMotion();
 
@@ -701,7 +457,7 @@ function hideCursorRing() {
 
 function isLightCursorSurface(target, x, y) {
   if (target.closest(".button, .skip-link")) return true;
-  if (target.closest(".site-header.is-compact .header-inner, .back-to-top")) return false;
+  if (target.closest(".site-header .header-inner, .back-to-top")) return false;
   if (target.closest(".site-header")) {
     target = document.elementsFromPoint(x, y).find(element => !element.closest(".site-header")) ?? document.body;
   }

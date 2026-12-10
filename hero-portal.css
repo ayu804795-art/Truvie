@@ -6,12 +6,12 @@
   }
 }
 @keyframes portal-background-defocus {
-  from { filter: contrast(1.1) saturate(1.08) blur(0); }
-  to { filter: contrast(1.1) saturate(1.08) blur(14px); }
+  from { filter: blur(0); }
+  to { filter: blur(14px); }
 }
 .hero.is-portal-active .hero-cta-surface {
   scale: var(--portal-button-scale, 1);
-  color: var(--off-white);
+  color: #172126;
 }
 
 .hero-portal {

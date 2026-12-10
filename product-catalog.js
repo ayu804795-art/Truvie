@@ -1,124 +1,207 @@
-(() => {
-  const products = {
-    dokdoWash: {
-      brand: "라운드랩", name: "1025 독도 클렌저", role: "세안 · 약산성 폼 클렌저",
-      source: "https://roundlab.com/products/1025-dokdo-cleanser",
-    },
-    plumWash: {
-      brand: "조선미녀", name: "산뜻한 청매실 클렌저", role: "세안 · 약산성 젤 클렌저",
-      source: "https://beautyofjoseon.com/products/green-plum-refreshing-cleanser",
-    },
-    riceBalm: {
-      brand: "조선미녀", name: "맑은쌀 클렌징 밤", role: "메이크업 제거 · 녹여 쓰는 밤",
-      source: "https://beautyofjoseon.com/products/radiance-cleansing-balm",
-    },
-    ginsengOil: {
-      brand: "조선미녀", name: "인삼 클렌징 오일", role: "1차 세안 · 물을 더해 유화하는 오일",
-      source: "https://beautyofjoseon.com/collections/cleanser/products/ginseng-cleansing-oil",
-    },
-    aquaSun: {
-      brand: "조선미녀", name: "맑은쌀 선크림 아쿠아프레시", role: "선케어 · 가벼운 제형을 강조한 선크림",
-      source: "https://beautyofjoseon.com/products/relief-sun-aqua-fresh",
-    },
-    birchSun: {
-      brand: "라운드랩", name: "자작나무 수분 선크림 UVLock", role: "선케어 · 촉촉한 마무리의 크림형 (미국 UVLock 제품)",
-      source: "https://roundlab.com/products/birch-moisturizing-uv-sunscreen",
-    },
-    birchMildSun: {
-      brand: "라운드랩", name: "자작나무 마일드업 선크림 UVLock", role: "선케어 · 무기 자외선 차단제 (미국 UVLock 제품)",
-      source: "https://roundlab.com/products/birch-juice-mild-up-uvlock-sunscreen",
-    },
-    neoMatte: {
-      brand: "라네즈", name: "네오 쿠션 더 매트", role: "베이스 메이크업 · 매트 마무리",
-      source: "https://my.laneige.com/neo-cushion-the-matte.html",
-    },
-    neoGlow: {
-      brand: "라네즈", name: "네오 쿠션 더 글로우", role: "베이스 메이크업 · 광채 마무리",
-      source: "https://my.laneige.com/neo-cushion-the-glow.html",
-    },
-    neoMewy: {
-      brand: "라네즈", name: "네오 쿠션 뮤이", role: "베이스 메이크업 · 매트와 촉촉한 표현을 결합한 쿠션",
-      source: "https://my.laneige.com/neo-cushion-mewy-my.html",
-    },
-    dokdo: {
-      brand: "라운드랩", name: "1025 독도 로션", role: "가벼운 로션 · 글리세린, 판테놀, 히알루론산",
-      source: "https://roundlab.com/products/1025-dokdo-lotion",
-    },
-    oat: {
-      brand: "퓨리토 서울", name: "오트인 카밍 젤 크림", role: "가볍게 마무리되는 젤 크림 · 스쿠알란, 판테놀",
-      source: "https://purito.com/product/oat-in-calming-gel-cream/",
-    },
-    redBean: {
-      brand: "조선미녀", name: "레드빈 워터 젤", role: "가벼운 젤 보습제 · 팥 추출물, 펩타이드",
-      source: "https://beautyofjoseon.com/products/red-bean-water-gel",
-    },
-    birch: {
-      brand: "라운드랩", name: "자작나무 수분크림", role: "가벼운 크림 · 자작나무 수액, 판테놀, 호호바 에스터",
-      source: "https://roundlab.com/products/birch-moisturizing-cream",
-    },
-    soonjung: {
-      brand: "에뛰드", name: "순정 2x 베리어 인텐시브 크림", role: "크림 · 해바라기씨오일, 판테놀, 마데카소사이드",
-      source: "https://int.etude.com/shop/category/skin-care/skin-care-all/soonjung-2x-barrier-intensive-cream-60ml/",
-    },
+const truvieCatalog = (() => {
+  const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const bareLabel = value => value.normalize("NFKC").replace(/\s*\([\d.,]+\s*(?:ppm|ppb|%)\)\s*$/i, "");
+  const aliases = new Map();
+  let ingredients = {};
+  let catalog = [];
+  let available = false;
+  const ingredientKey = value => aliases.get(normalize(bareLabel(value))) ?? normalize(bareLabel(value));
+  const concernLabels = {
+    dryness: "건조함", shine: "번들거림", cleansing: "세안 후 당김",
+    removal: "메이크업 제거", sunscreen: "선크림 사용감", makeup: "베이스 마무리",
   };
-
-  // The order reflects the criterion being compared, not measured efficacy on a visitor's skin.
-  const comparisons = {
-    "makeup-removal": [
-      ["riceBalm", "브랜드가 메이크업과 선크림 제거용으로 소개하는 밤이에요. 녹여 펴 바를 때의 질감과 헹군 뒤 느낌을 살펴보세요."],
-      ["ginsengOil", "물을 더해 유화하는 1차 세안용 오일이에요. 밤과 비교해 펴 바르기와 헹구기 중 어떤 방식이 더 편한지 살펴보세요."],
-    ],
-    "cleansing-comfort": [
-      ["plumWash", "약산성 젤 클렌저로 안내돼요. 젤의 발림과 헹군 뒤 느끼는 당김을 각각 살펴보세요."],
-      ["dokdoWash", "폼 제형의 데일리 클렌저예요. 젤과 비교할 때 세안 직후와 잠시 지난 뒤의 느낌을 나눠 보세요."],
-    ],
-    "sunscreen-finish": [
-      ["aquaSun", "브랜드가 메이크업 전에도 사용할 수 있는 가벼운 제형으로 소개해요. 단독으로 바른 때와 베이스를 겹친 때의 마무리를 비교해 보세요."],
-      ["birchSun", "촉촉한 마무리의 크림형으로 소개돼요. 가벼운 선크림과 발림과 마무리감이 어떻게 다른지 살펴보세요."],
-      ["birchMildSun", "공식 안내에서 무기 자외선 필터를 확인할 수 있어요. 필터 유형을 비교하면서 실제 마무리감은 따로 살펴보세요."],
-    ],
-    "base-finish": [
-      ["neoMatte", "매트 마무리를 표방하는 쿠션이에요. 이마처럼 번들거림이 신경 쓰이는 부위에서 표현을 비교해 보세요."],
-      ["neoMewy", "매트와 촉촉한 표현을 결합한 쿠션으로 소개돼요. 두 마무리의 중간을 선호하는지 확인할 비교 후보예요."],
-      ["neoGlow", "광채 마무리를 표방하는 쿠션이에요. 매트 제형과 놓고 볼처럼 들뜸이 신경 쓰이는 부위의 표현을 비교해 보세요."],
-    ],
-    "wear-and-comfort": [
-      ["dokdo", "공식 안내에서 가벼운 로션 제형과 보습 유지 방향을 모두 확인할 수 있어요. 바른 직후와 몇 시간 뒤의 느낌을 따로 비교하기 좋은 후보예요."],
-      ["birch", "가볍게 발리는 크림으로 안내되는 제품이에요. 로션과 제형을 달리했을 때 사용감과 이후의 편안함이 어떻게 달라지는지 비교해 보세요."],
-      ["oat", "끈적임이 적은 젤 크림으로 안내되는 제품이에요. 가벼운 마무리감을 먼저 보고, 보습이 충분히 남는지는 별도로 확인해 보세요."],
-    ],
-    "zones-and-time": [
-      ["redBean", "가벼운 젤 제형이에요. 번들거림이 신경 쓰이는 부위에서 마무리감을 비교할 후보로 볼 수 있어요."],
-      ["dokdo", "젤과 비교할 수 있는 가벼운 로션이에요. 같은 시각에 부위별로 남는 사용감을 살펴보세요."],
-      ["birch", "앞선 젤이나 로션과 제형이 다른 가벼운 크림이에요. 당김이 느껴지는 부위에 어떤 마무리가 편한지 비교해 보세요."],
-    ],
-    "texture-and-ingredients": [
-      ["oat", "공식 전성분표에 귀리씨수와 스쿠알란이 기재된 젤 크림이에요. 다른 젤 제형과 성분 구성을 나란히 비교할 수 있어요."],
-      ["redBean", "젤 제형이라는 공통점이 있지만 제조사가 소개하는 주요 성분은 팥 추출물과 펩타이드예요. 사용감과 성분을 따로 비교해 보세요."],
-    ],
-    "dryness-and-wear": [
-      ["birch", "공식 안내에서 가벼운 크림 제형을 확인할 수 있어요. 바른 직후보다 시간이 지난 뒤 편안한지에 초점을 맞춰 비교해 보세요."],
-      ["soonjung", "해바라기씨오일이 기재된 크림이에요. 로션과 다른 제형이 피부에 남기는 느낌을 비교하는 후보로 살펴보세요."],
-      ["dokdo", "가벼운 로션을 비교 기준으로 삼으면 크림과 발림성, 시간이 지나며 남는 느낌을 따로 살펴볼 수 있어요."],
-    ],
-    "shine-and-finish": [
-      ["redBean", "공식 안내에서 가벼운 젤 제형을 확인할 수 있어요. 양을 비슷하게 맞춘 뒤 마무리감을 비교해 보세요."],
-      ["oat", "가볍고 끈적임이 적은 제형으로 소개돼요. 같은 젤 계열에서 바를 때와 시간이 지난 뒤의 느낌을 비교할 수 있어요."],
-    ],
+  const categoryPatterns = {
+    "makeup-remover": /리무버|클렌징\s*(?:밤|오일)/,
+    cleanser: /클렌저|클렌징\s*(?:폼|젤)|폼\s*클렌징|세안제/,
+    sunscreen: /선크림|선케어|선스크린|썬크림|자외선\s*차단제|선블록/,
+    makeup: /쿠션|파운데이션|베이스\s*메이크업|파우더/,
+    moisturizer: /보습제|수분크림|보습\s*크림/,
   };
+  const texturePatterns = {
+    gel: /젤|겔/, cream: /(?<!선)크림/, lotion: /로션/, balm: /밤/, oil: /오일/,
+    foam: /폼/, cushion: /쿠션/,
+  };
+  const textureLabels = {
+    gel: "젤", cream: "크림", lotion: "로션", balm: "밤", oil: "오일", foam: "폼", cushion: "쿠션",
+    light: "가벼운 마무리", matte: "매트한 마무리", dewy: "촉촉한 마무리",
+  };
+  const priority = ["가장 추천", "추천", "고려"];
 
-  const levels = ["가장 추천", "추천", "고려"];
-  document.addEventListener("truvie:catalog-fallback", event => {
-    const { criteria, respondWith } = event.detail;
-    const id = criteria.discoveredPerspective?.id;
-    if (!Object.hasOwn(comparisons, id)) return;
-    const ordered = [...comparisons[id]];
-    const concern = criteria.concern ?? "";
-    if (id === "base-finish" && /들뜨|들떠|각질|건조|당김|당겨/.test(concern) && !/번들|유분|피지/.test(concern)) {
-      ordered.reverse();
+  function loadCatalog({ products, ingredients: records, formulas, productIngredients }) {
+    ingredients = records;
+    for (const [id, ingredient] of Object.entries(ingredients)) {
+      for (const label of [ingredient.ko, ingredient.inci, ingredient.label, ...(ingredient.aliases ?? [])].filter(Boolean)) {
+        aliases.set(normalize(bareLabel(label)), id);
+      }
     }
-    respondWith(ordered.map(([key, reason], index) => ({
-      ...products[key], reason, priority: levels[index],
-    })));
+    for (const link of productIngredients) {
+      aliases.set(normalize(bareLabel(link.label)), link.ingredientId);
+    }
+    const water = aliases.get(normalize("WATER / AQUA / EAU")) ?? aliases.get("water");
+    if (water) {
+      for (const label of ["Water", "Aqua", "Eau", "Water / Aqua / Eau", "Aqua / Water", "정제수"]) {
+        aliases.set(normalize(label), water);
+      }
+    }
+    const linksByFormula = new Map();
+    for (const link of productIngredients) {
+      const links = linksByFormula.get(link.formulaId) ?? [];
+      links.push(link);
+      linksByFormula.set(link.formulaId, links);
+    }
+    const formulasByProduct = new Map();
+    for (const formula of formulas) {
+      if (!formula.verified || !formula.source || !linksByFormula.get(formula.id)?.length) continue;
+      const recordsForProduct = formulasByProduct.get(formula.productId) ?? [];
+      recordsForProduct.push({ ...formula, links: linksByFormula.get(formula.id) });
+      formulasByProduct.set(formula.productId, recordsForProduct);
+    }
+    catalog = products.map(product => {
+      const rows = formulasByProduct.get(product.id) ?? [];
+      const full = rows.find(row => row.scope === "full" && !row.variant);
+      const key = rows.find(row => row.scope === "key");
+      const variants = rows.filter(row => row.scope === "full" && row.variant).map(row => ({
+        id: row.id, label: row.variant, market: row.market, source: row.source,
+        ingredients: row.links.map(link => link.label),
+      }));
+      const tags = key?.links ?? full?.links.filter(link => link.key) ?? [];
+      return {
+        ...product,
+        keyIngredients: tags.map(link => link.label),
+        fullIngredients: full?.links.map(link => link.label),
+        formulaVerified: Boolean(full),
+        ingredientScope: full ? "full" : variants.length ? "variant" : key ? "key" : "unknown",
+        ingredientSource: full?.source ?? key?.source,
+        market: full?.market,
+        variants,
+      };
+    });
+    available = true;
+  }
+
+  const ready = fetch("/api/catalog", { cache: "no-store" }).then(response => {
+    if (!response.ok) throw new Error("Catalog unavailable");
+    return response.json();
+  }).then(loadCatalog).catch(() => {});
+
+  function ingredientReason(ingredient, concerns) {
+    const definition = ingredients[ingredientKey(ingredient)];
+    if (!definition?.source || !concerns.includes("dryness")) return "";
+    if (definition.roles?.includes("humectant")) return "수분 유지에 쓰이는 성분으로, 입력한 건조함과 관련이 있어요.";
+    if (definition.roles?.includes("emollient")) return "피부 표면을 부드럽게 하는 유연 성분으로, 건조할 때 확인할 수 있어요.";
+    return "";
+  }
+
+  function profile(input, observed, discoveryIds, avoidField = []) {
+    const clauses = input.split(/[.!?。\n]/).map(text => text.trim()).filter(Boolean);
+    const intent = /추천|찾고|찾아|찾을|원해|원하|선호|고르|고를|고민|사고|구매|필요|좋겠/;
+    const positive = clauses.filter(text => intent.test(text));
+    const declines = pattern => {
+      const exclusion = new RegExp("(?:" + pattern.source + ")\\s*(?:제형\\s*)?(?:은|는|을|를|이|가)?\\s*(?:피하|제외|싫|원하(?:지|진)\\s*않)");
+      return clauses.some(text => exclusion.test(text));
+    };
+    const wanted = Object.entries(categoryPatterns)
+      .filter(([, pattern]) => !declines(pattern) && positive.some(text => pattern.test(text))).map(([id]) => id);
+    const excludedTextures = Object.entries(texturePatterns).filter(([, pattern]) => declines(pattern)).map(([id]) => id);
+    const textures = Object.entries(texturePatterns)
+      .filter(([id, pattern]) => !excludedTextures.includes(id) && positive.some(text => pattern.test(text))).map(([id]) => id);
+    const traits = [
+      [/가볍|가벼|산뜻|끈적이지\s*않|끈적임\s*(?:없는|적은)|무겁지\s*않/, "light"],
+      [/매트/, "matte"], [/광채|촉촉한\s*마무리/, "dewy"],
+    ].filter(([pattern]) => positive.some(text => pattern.test(text))).map(([, id]) => id);
+    const concerns = [];
+    if (/건조|당김|당겨|당기|푸석/.test(observed)) concerns.push("dryness");
+    if (/번들|유분|피지|기름지/.test(observed)) concerns.push("shine");
+    if (discoveryIds.includes("cleansing-comfort")) concerns.push("cleansing");
+    if (discoveryIds.includes("makeup-removal")) concerns.push("removal");
+    if (discoveryIds.includes("sunscreen-finish")) concerns.push("sunscreen");
+    if (discoveryIds.includes("base-finish")) concerns.push("makeup");
+
+    const avoid = new Set(avoidField.map(ingredientKey));
+    for (const clause of clauses) {
+      const listed = clause.match(/(?:피하는|제외할)\s*성분\s*[:：]\s*(.+)$/);
+      if (listed) {
+        for (const label of listed[1].split(/(?<!\d),|,(?!\d)|[;·]/).map(value => value.trim()).filter(Boolean)) {
+          avoid.add(ingredientKey(label));
+        }
+      }
+      const normalizedClause = normalize(clause);
+      if (/무향료|향료무첨가/.test(normalizedClause)) avoid.add(ingredientKey("향료"));
+      for (const [label, id] of aliases) {
+        const index = normalizedClause.indexOf(label);
+        if (index < 0) continue;
+        const suffix = normalizedClause.slice(index + label.length, index + label.length + 12);
+        if (/^(?:(?:은|는|을|를|이|가|성분|함유제품|들어간제품|들어있는제품))*?(?:피하|제외|없이|없(?:는|으면|어야)|무첨가|알레르기)/.test(suffix)) avoid.add(id);
+      }
+    }
+
+    const byConcern = {
+      dryness: "moisturizer", shine: "moisturizer", cleansing: "cleanser", removal: "makeup-remover",
+      sunscreen: "sunscreen", makeup: "makeup",
+    };
+    const specific = concerns.filter(id => !["dryness", "shine"].includes(id));
+    const inferred = (specific.length ? specific : concerns).map(id => byConcern[id]);
+    const inferredTextureCategory = textures.some(texture => ["lotion", "cream", "gel"].includes(texture)) ? ["moisturizer"] : [];
+    const categories = [...new Set(wanted.length ? wanted : inferred.length ? inferred : inferredTextureCategory)]
+      .filter(id => !declines(categoryPatterns[id]));
+    const preferences = [...new Set([...textures, ...traits])];
+    const labels = [...concerns.map(id => concernLabels[id]), ...preferences.map(id => textureLabels[id])];
+    return { concerns, categories, textures, traits, excludedTextures, avoid: [...avoid], summary: labels.join(" · ") };
+  }
+
+  function validAlternative(product, comparison) {
+    return !comparison || (product.formulaVerified
+      && (normalize(product.brand) !== normalize(comparison.brand)
+        || normalize(product.name) !== normalize(comparison.productName)));
+  }
+
+  function recommend(profile, comparison) {
+    if (!profile || !profile.categories.length) return [];
+    const { concerns, categories, textures, traits, excludedTextures, avoid } = profile;
+    const parentExclusions = new Set([...avoid, ...(comparison?.avoidedIngredients ?? [])]);
+    if ([...parentExclusions].some(id => !Object.hasOwn(ingredients, id))) return [];
+    const ranked = [];
+    for (const product of catalog) {
+      if (!product.source || !categories.includes(product.category) || excludedTextures.includes(product.texture)
+          || !validAlternative(product, comparison)) continue;
+      if (parentExclusions.size && (!product.formulaVerified
+          || product.fullIngredients.some(label => parentExclusions.has(ingredientKey(label))))) continue;
+
+      const candidates = product.fullIngredients ?? product.keyIngredients;
+      const relatedIngredients = [...new Map(candidates.filter(label => ingredientReason(label, concerns))
+        .map(label => [ingredientKey(label), label])).values()];
+      const supported = [];
+      if (concerns.includes("dryness") && (product.category === "moisturizer"
+          || product.category === "sunscreen" && product.traits.includes("dewy"))) supported.push("dryness");
+      if (concerns.includes("shine") && product.traits.some(tag => ["fresh", "matte"].includes(tag))) supported.push("shine");
+      if (concerns.includes("cleansing") && product.traits.includes("mild-cleanse")) supported.push("cleansing");
+      if (concerns.includes("removal") && product.category === "makeup-remover") supported.push("removal");
+      if (concerns.includes("sunscreen") && product.category === "sunscreen") supported.push("sunscreen");
+      if (concerns.includes("makeup") && product.category === "makeup") supported.push("makeup");
+      const preferences = [...textures.filter(texture => texture === product.texture), ...traits.filter(trait => product.traits.includes(trait))];
+      if (concerns.length && !supported.length && !preferences.length) continue;
+
+      const description = product.keyIngredients.length ? product.role.split(" · ")[0]
+        : product.role.replace(/^(?:세안|선케어|메이크업 제거|1차 세안|베이스 메이크업) · /, "");
+      const reasons = ["공식 제품 정보에 나온 제형과 특성은 " + description + "입니다."];
+      if (relatedIngredients.length) reasons.push("건조함과 관련해 볼 수 있는 확인 성분은 " + relatedIngredients.slice(0, 3).join(", ") + "이에요.");
+      if (preferences.length) reasons.push("원하신 " + preferences.map(key => textureLabels[key]).join(" · ") + " 조건과 맞아요.");
+      if (supported.includes("shine")) reasons.push("번들거림이 신경 쓰일 때 마무리감을 비교할 후보예요.");
+      ranked.push({ product, reasons, preferences: preferences.length, supported: supported.length, ingredients: Math.min(relatedIngredients.length, 3) });
+    }
+    return ranked.sort((a, b) => b.preferences - a.preferences || b.supported - a.supported
+      || b.ingredients - a.ingredients || a.product.id.localeCompare(b.product.id)).slice(0, 3)
+      .map(({ product, reasons }, index) => ({ ...product, reason: reasons.join(" "), priority: priority[index] }));
+  }
+
+  document.addEventListener("truvie:lookup-product", event => {
+    const { brand, name, respondWith } = event.detail;
+    const record = catalog.find(product => normalize(product.brand) === normalize(brand) && normalize(product.name) === normalize(name));
+    if (record) respondWith(record);
   });
+  document.addEventListener("truvie:catalog-fallback", event => {
+    const { criteria, purpose, respondWith } = event.detail;
+    respondWith(recommend(criteria.recommendationProfile, purpose === "alternative" ? criteria.productComparison : null));
+  });
+  return { profile, ingredientKey, ingredientReason, ready, isAvailable: () => available };
 })();

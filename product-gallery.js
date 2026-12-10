@@ -1,11 +1,18 @@
 (() => {
   const section = document.querySelector(".product-gallery");
+  const comparison = section.querySelector(".gallery-product-comparison");
+  const purposePanel = section.querySelector(".gallery-purpose-results");
+  const purposeItems = purposePanel.querySelector(".gallery-purpose-items");
   const stack = section.querySelector(".gallery-stack");
   const results = section.querySelector(".gallery-results");
   const context = section.querySelector(".gallery-context");
   const reason = section.querySelector(".gallery-reason p");
   const selectedProduct = section.querySelector(".gallery-selected-product");
   const description = section.querySelector(".gallery-description");
+  const selectedRank = section.querySelector(".gallery-selected-rank");
+  const ingredients = section.querySelector(".gallery-key-ingredients p");
+  const purchaseLink = section.querySelector(".gallery-purchase");
+  const linkNote = section.querySelector(".gallery-link-note");
   const sourceLink = section.querySelector(".gallery-source");
   const criterionPanel = section.querySelector(".gallery-criterion");
   const galleryIntro = section.querySelector(".gallery-intro");
@@ -47,10 +54,22 @@
     selectedProduct.textContent = [cards[index].product.brand, cards[index].product.name].filter(Boolean).join(" · ");
     description.textContent = cards[index].product.role ?? "";
     description.hidden = section.dataset.showcase !== "verified" || !description.textContent;
-    const source = cards[index].product.source;
-    sourceLink.hidden = section.dataset.showcase !== "verified" || !isOfficialLink(source);
-    if (!sourceLink.hidden) sourceLink.href = source;
-    else sourceLink.removeAttribute("href");
+    const { priority, keyIngredients, detailUrl, source, purchaseUrl, ingredientScope } = cards[index].product;
+    selectedRank.textContent = priority ?? "";
+    ingredients.textContent = keyIngredients?.length ? keyIngredients.slice(0, 3).join(" · ") : "확인된 주요 성분 정보가 없어요.";
+    for (const [link, url] of [[sourceLink, detailUrl ?? source], [purchaseLink, purchaseUrl]]) {
+      link.hidden = !isOfficialLink(url);
+      if (link.hidden) link.removeAttribute("href");
+      else link.href = url;
+    }
+    const notes = [];
+    if (purchaseLink.hidden) notes.push("확인된 구매처가 없어요.");
+    if (sourceLink.hidden) notes.push("확인된 공식 상세 페이지가 없어요.");
+    if (ingredientScope === "variant") notes.push("호수에 따라 성분표가 달라요.");
+    if (ingredientScope === "key") notes.push("공개된 주요 성분만 검토했어요.");
+    else if (ingredientScope === "unknown") notes.push("성분표가 없어 공식 제품 분류와 제형을 기준으로 비교했어요.");
+    linkNote.hidden = !notes.length;
+    linkNote.textContent = notes.join(" ");
     if (focus) cards[index].button.focus({ preventScroll: true });
     return true;
   }
@@ -120,16 +139,17 @@
     catch { return false; }
   }
 
-  async function prepareProducts(criteria, signal) {
+  async function prepareProducts(criteria, signal, acceptAlternative) {
     let response;
-    const detail = { criteria, signal, respondWith(value) { response ??= Promise.resolve(value); } };
+    const detail = { criteria, signal, purpose: acceptAlternative ? "alternative" : "recommendation", respondWith(value) { response ??= Promise.resolve(value); } };
     section.dispatchEvent(new CustomEvent("truvie:recommendation-request", { bubbles: true, detail }));
     if (!response) section.dispatchEvent(new CustomEvent("truvie:catalog-fallback", { bubbles: true, detail }));
     const records = await response;
     if (!Array.isArray(records) || signal.aborted) return [];
     const candidates = records.filter(product => product && levels.includes(product.priority)
       && ["name", "reason"].every(key => typeof product[key] === "string" && product[key].trim())
-      && (product.image || isOfficialLink(product.source)))
+      && (product.image || isOfficialLink(product.detailUrl ?? product.source))
+      && (!acceptAlternative || isOfficialLink(product.detailUrl ?? product.source) && acceptAlternative(product)))
       .sort((a, b) => levels.indexOf(a.priority) - levels.indexOf(b.priority))
       .slice(0, 3);
     const checked = await Promise.all(candidates.map(async product => {
@@ -140,20 +160,19 @@
         await image.decode();
         return product;
       } catch {
-        return null;
+        return { ...product, image: undefined };
       }
     }));
     return checked.filter(Boolean);
   }
 
   function mountShowcase(products, criteria) {
-    const illustrated = products.every(product => product.image);
-    const layered = illustrated && products.length === 3;
+    const layered = products.length === 3;
     const arrangement = layered ? [products[2], products[0], products[1]] : products;
     const center = layered ? 1 : 0;
     section.dataset.showcase = "verified";
     section.dataset.analysisState = "recommended";
-    results.dataset.presentation = illustrated ? "visual" : "catalog";
+    results.dataset.presentation = "curation";
     stack.dataset.count = products.length;
     cards = arrangement.map((product, index) => {
       const card = makeCard(product, levels.indexOf(product.priority), index);
@@ -162,13 +181,12 @@
       return card;
     });
     stack.replaceChildren(...cards.map(card => card.button));
-    const { title, criterion } = criteria.discoveredPerspective;
-    context.textContent = title + " 제품을 고를 때는 ‘" + criterion.replace(/\.$/, "") + "’ 기준으로 비교해 보세요.";
+    context.textContent = criteria.recommendationProfile?.summary || criteria.discoveredPerspective?.criterion || "입력한 제품 조건을 바탕으로 고른 비교 후보입니다.";
     disclosure.textContent = "제조사가 공개한 제품 특성을 선택 기준과 비교했어요. 실제 사용감과 효과는 개인마다 다를 수 있어요.";
-    disclosure.hidden = false;
+    disclosure.hidden = true;
     const labels = criteria.productSelectionCriteria.selected.map(item => item.label);
     criterionPanel.querySelector("p").textContent = labels.join(" · ");
-    criterionPanel.hidden = !labels.length;
+    criterionPanel.hidden = true;
     section.querySelector(".gallery-return").hidden = true;
     results.classList.remove("gallery-reveal");
     select(center);
@@ -182,7 +200,7 @@
     pending = controller;
     const timeout = setTimeout(() => controller.abort(), 7000);
     const stopped = new Promise(resolve => controller.signal.addEventListener("abort", () => resolve(null), { once: true }));
-    const products = Promise.race([prepareProducts(event.detail.criteria, controller.signal), stopped])
+    const products = Promise.race([prepareProducts(event.detail.criteria, controller.signal, event.detail.acceptAlternative), stopped])
       .catch(() => null)
       .finally(() => {
         clearTimeout(timeout);
@@ -193,6 +211,9 @@
 
   section.addEventListener("truvie:discovery-reset", () => {
     pending?.abort();
+    comparison.hidden = true;
+    purposePanel.hidden = true;
+    purposeItems.replaceChildren();
     section.classList.remove("is-entering-showcase", "is-reentering-gallery", "is-curating-entry");
     results.hidden = true;
     galleryIntro.hidden = false;
@@ -207,9 +228,82 @@
 
   section.addEventListener("truvie:show-recommendations", event => {
     const { products, analysis, message } = event.detail;
-    if (products?.length) {
+    const onlyFormula = analysis.productComparison?.featuredProduct;
+    const summaries = onlyFormula ? [] : (analysis.purposeResults ?? []).filter(item => item.id !== "products" || !products?.length);
+    purposeItems.replaceChildren(...summaries.map(({ id, label, summary }) => {
+      const item = document.createElement("article");
+      const title = document.createElement("h3");
+      const copy = document.createElement("p");
+      title.textContent = label;
+      copy.textContent = id === "products" && !products?.length ? message || summary : summary;
+      item.append(title, copy);
+      return item;
+    }));
+    purposePanel.hidden = !summaries.length;
+    if (analysis.productComparison) {
+      const { name, status, match, note, ingredients, image, usage, supporting, cautions, scopeLabel, ingredientScope, needsAlternative, sourceUrl, market } = analysis.productComparison;
+      const formulaSource = comparison.querySelector(".gallery-formula-source");
+      formulaSource.hidden = !isOfficialLink(sourceUrl);
+      if (formulaSource.hidden) formulaSource.removeAttribute("href");
+      else formulaSource.href = sourceUrl;
+      const photo = comparison.querySelector("img");
+      photo.hidden = !image;
+      comparison.querySelector("figcaption").hidden = Boolean(image);
+      if (image) {
+        photo.src = image;
+        photo.alt = name;
+      } else photo.removeAttribute("src");
+      const fields = {
+        "#gallery-comparison-title": name,
+        ".gallery-comparison-status": status,
+        ".gallery-comparison-usage": usage === "using" ? "사용 중인 제품" : "구매 고민 중인 제품",
+        ".gallery-comparison-scope": market ? scopeLabel + " · " + market : scopeLabel,
+        ".gallery-comparison-match": match,
+        ".gallery-comparison-note": note + (needsAlternative && !products?.length ? " 피하는 성분을 대조할 수 있는 검증된 대안 제품은 아직 없어요." : ""),
+        ".gallery-comparison-ingredients": ingredients,
+      };
+      for (const [selector, value] of Object.entries(fields)) comparison.querySelector(selector).textContent = value;
+      for (const [selector, findings, empty] of [
+        [".gallery-comparison-support", supporting, "제공된 목록에서 피부 고민과 연결할 근거가 확인되지 않았어요."],
+        [".gallery-comparison-caution", cautions, "제공된 목록에서 피하는 성분과 일치하는 항목이 확인되지 않았어요."],
+      ]) {
+        const target = comparison.querySelector(selector);
+        target.textContent = findings.length ? "" : empty;
+        for (const { ingredient, reason } of findings) {
+          const item = document.createElement("p");
+          const name = document.createElement("strong");
+          name.textContent = ingredient;
+          item.append(name, " · " + reason);
+          target.append(item);
+        }
+      }
+      const details = comparison.querySelector("details");
+      details.open = false;
+      details.querySelector("summary").textContent = ingredientScope === "full" ? "검토한 전성분 보기" : "검토한 주요 성분 보기";
+      details.hidden = !ingredients;
+      comparison.hidden = false;
+      galleryIntro.hidden = true;
+      results.hidden = true;
+      galleryReturn.hidden = true;
+      section.dataset.analysisState = "compared";
+      if (needsAlternative && products?.length) mountShowcase(products, analysis);
+      section.setAttribute("aria-labelledby", "gallery-comparison-title");
+    } else if (products?.length) {
       galleryIntro.hidden = true;
       mountShowcase(products, analysis);
+
+    } else if (summaries.length) {
+      galleryIntro.hidden = true;
+      results.hidden = true;
+      galleryReturn.hidden = true;
+      section.dataset.analysisState = "reviewed";
+      if (!summaries.some(item => item.id === "products") && message) {
+        const availability = document.createElement("p");
+        availability.className = "gallery-curation-unavailable";
+        availability.textContent = message;
+        purposeItems.append(availability);
+      }
+      section.setAttribute("aria-labelledby", "gallery-purpose-title");
     } else {
       section.dataset.analysisState = "unavailable";
       section.setAttribute("aria-labelledby", introHeading.id);
@@ -227,7 +321,7 @@
     if (step && select(active + step, true)) event.preventDefault();
   });
   stack.addEventListener("wheel", event => {
-    if (event.ctrlKey || results.dataset.presentation === "catalog") return;
+    if (event.ctrlKey || results.dataset.presentation === "curation") return;
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
     if (!delta) return;
     const next = active + Math.sign(delta);
