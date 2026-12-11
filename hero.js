@@ -3,23 +3,24 @@ const heroReveal = hero.closest(".hero-reveal");
 const heroRevealStage = hero.parentElement;
 const heroProductMedia = heroRevealStage.querySelector(".hero-product-media");
 const heroProductVideos = [...heroProductMedia.querySelectorAll("video")];
-const heroPullbackSteps = 5;
 const heroPullbackEnd = .96;
-const skinStep = heroPullbackSteps - 1;
-const heroExteriorStop = heroPullbackEnd * skinStep / heroPullbackSteps;
+const heroExteriorStop = .768;
 const skinPreviewHold = 2400;
 const skinReadingHold = 2200;
 let creamTransitionAvailableAt = 0;
 let playingProduct = null;
 const heroProduct = heroProductMedia.closest(".hero-product");
 const productSkip = heroRevealStage.querySelector(".hero-product-skip");
-const productQRs = [...heroProduct.querySelectorAll(".hero-product-qr")];
+const productQRs = [...heroProductMedia.querySelectorAll(".hero-product-qr")];
 const productInfo = heroProduct.querySelector(".hero-product-info");
 const closeProductInfo = productInfo.querySelector(".hero-product-info-close");
 const productDetails = [...productInfo.querySelectorAll("article")];
 const productNext = productInfo.querySelector(".hero-product-next");
+const essenceNext = productInfo.querySelector(".hero-essence-next");
 let productLabelsVisible = [false, false];
 let openProductQR;
+let essenceTimer;
+let showingEssence = false;
 
 function closeProductPanel(restoreFocus = false) {
   productInfo.hidden = true;
@@ -27,6 +28,7 @@ function closeProductPanel(restoreFocus = false) {
   openProductQR?.setAttribute("aria-expanded", "false");
   if (restoreFocus) openProductQR?.focus({ preventScroll: true });
   openProductQR = undefined;
+  scheduleRender();
 }
 
 function syncProductQR() {
@@ -37,7 +39,9 @@ function syncProductQR() {
   });
 }
 
-heroProductVideos[1].addEventListener("ended", syncProductQR);
+heroProductVideos[1].addEventListener("ended", scheduleRender);
+heroProduct.addEventListener("focusin", scheduleRender);
+heroProduct.addEventListener("focusout", scheduleRender);
 productQRs.forEach((button, index) => {
   button.addEventListener("click", () => {
     if (openProductQR === button) {
@@ -53,10 +57,12 @@ productQRs.forEach((button, index) => {
     button.setAttribute("aria-expanded", "true");
     productDetails.forEach((details, item) => { details.hidden = index !== item; });
     productNext.hidden = index !== 0;
+    essenceNext.hidden = index !== 1;
     productInfo.querySelector(".hero-product-analysis").dataset.product = productDetails[index].id;
     productInfo.hidden = false;
     heroProduct.classList.add("is-info-open");
     closeProductInfo.focus({ preventScroll: true });
+    scheduleRender();
   });
 });
 closeProductInfo.addEventListener("click", () => closeProductPanel(true));
@@ -67,6 +73,40 @@ heroProduct.addEventListener("keydown", event => {
   }
 });
 
+const essence = document.querySelector(".hero-essence");
+const essenceQR = essence.querySelector(".hero-product-qr");
+const essenceInfo = essence.querySelector(".hero-product-info");
+const closeEssenceInfo = essenceInfo.querySelector(".hero-product-info-close");
+function showEssence() {
+  const focusWasOnCream = productQRs[1].contains(document.activeElement);
+  showingEssence = true;
+  heroRevealStage.classList.add("is-showing-essence");
+  essence.inert = false;
+  if (focusWasOnCream) essence.focus({ preventScroll: true });
+  scheduleRender();
+}
+essenceNext.addEventListener("click", event => {
+  closeProductPanel();
+  if (reducedMotion.matches) return;
+  event.preventDefault();
+  showEssence();
+  essence.focus({ preventScroll: true });
+});
+function setEssenceInfo(open) {
+  essenceInfo.hidden = !open;
+  essence.classList.toggle("is-info-open", open);
+  essenceQR.setAttribute("aria-expanded", String(open));
+  (open ? closeEssenceInfo : essenceQR).focus({ preventScroll: true });
+}
+essenceQR.addEventListener("click", () => setEssenceInfo(essenceInfo.hidden));
+closeEssenceInfo.addEventListener("click", () => setEssenceInfo(false));
+essence.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !essenceInfo.hidden) {
+    event.preventDefault();
+    setEssenceInfo(false);
+  }
+});
+
 function syncHeroProductPlayback(progress) {
   const viewportHeight = window.innerHeight;
   const stage = heroRevealStage.getBoundingClientRect();
@@ -74,13 +114,36 @@ function syncHeroProductPlayback(progress) {
     ? heroProductVideos[1].getBoundingClientRect().top < viewportHeight * .6
     : progress >= .79;
   const visible = progress >= .05 && stage.bottom > 0 && stage.top < viewportHeight && !document.hidden;
+  if (progress < .90 || reducedMotion.matches) {
+    showingEssence = false;
+    heroRevealStage.classList.remove("is-showing-essence");
+  }
+  const creamReady = () => {
+    const currentStage = heroRevealStage.getBoundingClientRect();
+    return !reducedMotion.matches && !document.hidden && !showingEssence && productInfo.hidden
+      && heroProductVideos[1].ended
+      && -heroReveal.getBoundingClientRect().top >= heroProductTravel() * .94
+      && currentStage.top < window.innerHeight && currentStage.bottom > window.innerHeight * .5;
+  };
+  if (!creamReady()) {
+    clearTimeout(essenceTimer);
+    essenceTimer = undefined;
+  } else if (essenceTimer === undefined) {
+    essenceTimer = setTimeout(() => {
+      essenceTimer = undefined;
+      if (creamReady()) showEssence();
+    }, 2600);
+  }
   productSkip.hidden = !visible || progress < .10;
   const firstLabel = heroProductVideos[0].getBoundingClientRect();
   productLabelsVisible = reducedMotion.matches
     ? [visible && firstLabel.top < viewportHeight && firstLabel.bottom > 0, visible && secondScene]
-    : [visible && progress >= .75 && progress < .81, visible && progress >= .94];
+    : [visible && progress >= .75 && progress < .81, visible && progress >= .94 && !showingEssence];
   syncProductQR();
-  const next = visible ? heroProductVideos[Number(secondScene)] : null;
+  const essenceVisible = reducedMotion.matches || (visible && showingEssence);
+  essence.inert = !essenceVisible;
+  if (!essenceVisible && !essenceInfo.hidden) setEssenceInfo(false);
+  const next = visible && (reducedMotion.matches || !showingEssence) ? heroProductVideos[Number(secondScene)] : null;
   if (next === playingProduct) return;
   playingProduct?.pause();
   playingProduct = next;
@@ -88,7 +151,6 @@ function syncHeroProductPlayback(progress) {
 }
 
 const header = document.querySelector(".site-header");
-const footer = document.querySelector(".site-footer");
 const story = document.querySelector(".brand-story");
 const connection = story.querySelector(".experience");
 const promise = story.querySelector("#section-05");
@@ -96,7 +158,6 @@ const art = story.querySelector(".story-art");
 const squares = [...art.querySelectorAll(".story-square")];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const storyViewport = window.matchMedia("(min-height: 590px) and (prefers-reduced-motion: no-preference)");
-const backToTop = document.querySelector(".back-to-top");
 const headerWordmark = header.querySelector(".wordmark");
 const headerLinks = [...header.querySelectorAll("nav a")];
 const headerSections = headerLinks.map(link => document.getElementById(link.hash.slice(1)));
@@ -161,13 +222,17 @@ function paintSharedArt(connectionProgress, connectionTop, width, height) {
   return zoom;
 }
 
+function heroProductTravel() {
+  return (heroReveal.offsetHeight - heroRevealStage.offsetHeight) * (100 / 150);
+}
+
 function paintHeroReveal() {
   if (reducedMotion.matches) return 1;
 
   const width = heroRevealStage.clientWidth;
   const height = heroRevealStage.clientHeight;
-  const travel = heroReveal.offsetHeight - height;
-  const sceneProgress = clamp(-heroReveal.getBoundingClientRect().top / Math.max(1, travel));
+  const travel = heroProductTravel();
+  const sceneProgress = Math.max(0, -heroReveal.getBoundingClientRect().top / Math.max(1, travel));
   const progress = clamp(sceneProgress / heroExteriorStop);
   const pullback = ramp(progress, .06, .96);
   const interiorReveal = ramp(progress, .20, .75);
@@ -178,12 +243,14 @@ function paintHeroReveal() {
   const finalScale = Math.min(1.3, (safeBottom - safeTop) / Math.max(1, mediaHeight));
   const openingScale = Math.max(finalScale, Math.min(1.55 * finalScale, 1280 / Math.max(1, mediaHeight)));
   const mediaScale = mix(openingScale, finalScale, pullback);
-  const centerShift = (safeTop + safeBottom - height) * .5 * pullback;
+  const skinCentering = ramp(sceneProgress, .66, heroExteriorStop) * (1 - ramp(sceneProgress, .79, .96));
+  const centerShift = (safeTop + safeBottom - height) * .5 * pullback * (1 - skinCentering);
   const focalOffset = -.19 * mediaHeight;
   const waterlineY = focalOffset * mediaScale * pullback + centerShift;
   const style = heroRevealStage.style;
 
   style.setProperty("--hero-media-scale", mediaScale);
+  style.setProperty("--hero-reference-media-height", px(mediaHeight));
   style.setProperty("--hero-media-y", px(-focalOffset * mediaScale * (1 - pullback) + centerShift));
   style.setProperty("--hero-field-x", px(mix(width * 1.3, width * .15, pullback)));
   style.setProperty("--hero-field-y", px(mix(height * 1.55, height * .12, pullback)));
@@ -208,20 +275,14 @@ function paintHeroReveal() {
 let renderFrame = 0;
 function render() {
   renderFrame = 0;
-  const scroller = document.scrollingElement;
-  const scrollTop = scroller.scrollTop;
-  const scrollRange = scroller.scrollHeight - scroller.clientHeight;
-  const showBackToTop = scrollTop > 85 && scrollRange > 0;
-  if (!showBackToTop && document.activeElement === backToTop) {
-    headerWordmark.focus({ preventScroll: true });
-  }
-  backToTop.disabled = !showBackToTop;
-  const readProgress = scrollRange > 0 ? clamp(scrollTop / scrollRange) : 0;
-  backToTop.style.setProperty("--read-progress", `${readProgress * 100}%`);
-  const footerClearance = Math.max(0, scroller.clientHeight - footer.getBoundingClientRect().top + 8);
-  backToTop.style.setProperty("--footer-clearance", `${footerClearance}px`);
   updateCurrentHeaderLink();
-  syncHeroProductPlayback(paintHeroReveal());
+  const sceneProgress = paintHeroReveal();
+  const headerBottom = headerWordmark.parentElement.getBoundingClientRect().bottom;
+  const overHero = reducedMotion.matches
+    ? hero.getBoundingClientRect().bottom > headerBottom
+    : sceneProgress < heroExteriorStop * .12 && hero.getBoundingClientRect().bottom > headerBottom;
+  header.classList.toggle("is-over-hero", overHero);
+  syncHeroProductPlayback(sceneProgress);
   if (!storyViewport.matches) return;
 
   const width = art.clientWidth;
@@ -257,8 +318,7 @@ function syncStoryMotion() {
 
 const heroWheelGap = 165;
 let heroPullbackFrame = 0;
-let heroStepIndex = 0;
-let queuedHeroSteps = 0;
+let openingProducts = false;
 let heroTouchStart = null;
 let lastHeroWheelTime = -Infinity;
 let lastHeroWheelDirection = 0;
@@ -273,7 +333,7 @@ function cancelQueuedCream() {
 }
 
 function atSkinReveal() {
-  const travel = heroReveal.offsetHeight - heroRevealStage.offsetHeight;
+  const travel = heroProductTravel();
   if (travel <= 0) return false;
   const progress = -heroReveal.getBoundingClientRect().top / travel;
   return progress >= .75 && progress < .79;
@@ -293,7 +353,7 @@ function cancelHeroPullback() {
   cancelQueuedCream();
   cancelAnimationFrame(heroPullbackFrame);
   heroPullbackFrame = 0;
-  queuedHeroSteps = 0;
+  openingProducts = false;
   capturedHeroWheel = false;
 }
 
@@ -303,23 +363,37 @@ productSkip.addEventListener("click", event => {
   closeProductPanel();
 });
 
-function playHeroPullbackStep() {
+hero.querySelector(".hero-cta").addEventListener("click", event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || reducedMotion.matches) return;
+  event.preventDefault();
+  playHeroPullbackStep(true);
+});
+
+productNext.addEventListener("click", () => {
+  closeProductPanel(true);
+  if (reducedMotion.matches) {
+    heroProductVideos[1].scrollIntoView({ block: "center" });
+    return;
+  }
+  creamTransitionAvailableAt = 0;
+  playHeroPullbackStep(true, true);
+});
+
+function playHeroPullbackStep(focusProduct = false, skipHold = false) {
   if (reducedMotion.matches) return false;
   if (heroPullbackFrame) {
-    if (heroStepIndex === skinStep && atSkinReveal()) queueCreamTransition();
-    else if (heroStepIndex + queuedHeroSteps < skinStep) queuedHeroSteps++;
+    if (!skipHold && openingProducts && atSkinReveal()) queueCreamTransition();
     return true;
   }
 
   const scene = heroReveal.getBoundingClientRect();
-  const travel = heroReveal.offsetHeight - heroRevealStage.offsetHeight;
+  const travel = heroProductTravel();
   const start = -scene.top;
   const finish = travel * heroPullbackEnd;
   if (travel <= 0 || start < -1 || start >= finish - 2) return false;
 
-  const stepDistance = finish / heroPullbackSteps;
-  const nextStep = Math.min(heroPullbackSteps, 1 + Math.floor((start + 2) / stepDistance));
-  const switchingProduct = nextStep > skinStep;
+  const skinStop = travel * heroExteriorStop;
+  const switchingProduct = start >= skinStop - 2;
   if (switchingProduct) {
     if (performance.now() < creamTransitionAvailableAt) {
       queueCreamTransition();
@@ -328,9 +402,9 @@ function playHeroPullbackStep() {
     cancelQueuedCream();
   }
 
-  heroStepIndex = nextStep;
-  const duration = switchingProduct ? 1120 : 600;
-  const distance = stepDistance * heroStepIndex - start;
+  openingProducts = !switchingProduct;
+  const duration = switchingProduct ? 1120 : 1150;
+  const distance = (switchingProduct ? finish : skinStop) - start;
   const scrollStart = window.scrollY;
   let lastFrame = performance.now();
   let elapsed = 0;
@@ -349,19 +423,31 @@ function playHeroPullbackStep() {
     }
 
     heroPullbackFrame = 0;
-    if (heroStepIndex === skinStep) {
+    openingProducts = false;
+    if (!switchingProduct) {
       creamTransitionAvailableAt = performance.now() + skinPreviewHold;
-      queuedHeroSteps = 0;
       if (creamRequested) queueCreamTransition();
     }
-    if (queuedHeroSteps) {
-      queuedHeroSteps--;
-      playHeroPullbackStep();
-    }
+    if (focusProduct) heroProduct.focus({ preventScroll: true });
   }
 
   heroPullbackFrame = requestAnimationFrame(advance);
   return true;
+}
+
+function advanceProductShowcase(target) {
+  if (!reducedMotion.matches && !showingEssence && !heroPullbackFrame) {
+    const stage = heroRevealStage.getBoundingClientRect();
+    const progress = -heroReveal.getBoundingClientRect().top / Math.max(1, heroProductTravel());
+    if (progress >= .94 && stage.top < innerHeight && stage.bottom > innerHeight * .5) {
+      if (target instanceof Element && productInfo.contains(target)
+          && productInfo.scrollHeight - productInfo.scrollTop > productInfo.clientHeight + 1) return false;
+      closeProductPanel();
+      showEssence();
+      return true;
+    }
+  }
+  return playHeroPullbackStep();
 }
 
 window.addEventListener("wheel", event => {
@@ -370,7 +456,7 @@ window.addEventListener("wheel", event => {
   const direction = Math.sign(event.deltaY);
   if (direction < 0) cancelQueuedCream();
   if (now - lastHeroWheelTime > heroWheelGap || direction !== lastHeroWheelDirection) {
-    capturedHeroWheel = direction > 0 && playHeroPullbackStep();
+    capturedHeroWheel = direction > 0 && advanceProductShowcase(event.target);
   }
   lastHeroWheelTime = now;
   lastHeroWheelDirection = direction;
@@ -397,7 +483,7 @@ window.addEventListener("touchmove", event => {
     return;
   }
   if (dy < -8) cancelQueuedCream();
-  if (dy > 8 && playHeroPullbackStep()) {
+  if (dy > 8 && advanceProductShowcase(event.target)) {
     heroTouchStart.captured = true;
     event.preventDefault();
   }
@@ -416,7 +502,7 @@ window.addEventListener("keydown", event => {
   if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
       event.target instanceof Element && event.target.closest("button, a, input, textarea, select, [contenteditable]")) return;
   if (!["ArrowDown", "PageDown", " "].includes(event.key)) return;
-  if (event.repeat ? heroPullbackFrame || heroStepIndex === skinStep && !reducedMotion.matches && Math.abs(heroReveal.getBoundingClientRect().top + (heroReveal.offsetHeight - heroRevealStage.offsetHeight) * heroExteriorStop) < 3 : playHeroPullbackStep()) event.preventDefault();
+  if (event.repeat ? heroPullbackFrame || !reducedMotion.matches && atSkinReveal() : advanceProductShowcase(event.target)) event.preventDefault();
 });
 
 window.addEventListener("scroll", scheduleRender, { passive: true });
@@ -424,9 +510,6 @@ window.addEventListener("resize", scheduleRender);
 window.addEventListener("pageshow", scheduleRender);
 document.addEventListener("visibilitychange", scheduleRender);
 new ResizeObserver(scheduleRender).observe(document.body);
-backToTop.addEventListener("click", () => {
-  window.truvieVisitSection(hero, { hash: "#top" });
-});
 storyViewport.addEventListener("change", syncStoryMotion);
 reducedMotion.addEventListener("change", scheduleRender);
 document.fonts.ready.then(scheduleRender);
@@ -457,11 +540,11 @@ function hideCursorRing() {
 
 function isLightCursorSurface(target, x, y) {
   if (target.closest(".button, .skip-link")) return true;
-  if (target.closest(".site-header .header-inner, .back-to-top")) return false;
+  if (target.closest(".site-header .header-inner")) return false;
   if (target.closest(".site-header")) {
     target = document.elementsFromPoint(x, y).find(element => !element.closest(".site-header")) ?? document.body;
   }
-  if (target.closest(".hero, .perspective, .survey-analysis, .product-gallery, .site-footer")) return false;
+  if (target.closest(".hero, .perspective, .survey-analysis, .product-gallery")) return false;
   if (!storyViewport.matches) return !target.closest(".promise");
   if (!target.closest(".promise")) return true;
 

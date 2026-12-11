@@ -3,14 +3,98 @@
   const comparison = section.querySelector(".gallery-product-comparison");
   const purposePanel = section.querySelector(".gallery-purpose-results");
   const purposeItems = purposePanel.querySelector(".gallery-purpose-items");
+  const summaryButton = section.querySelector(".gallery-heading .gallery-summary-open");
+  const emptySummaryButton = section.querySelector(".gallery-summary-empty");
+  const summaryDialog = section.querySelector(".gallery-summary-dialog");
+  const summaryGlass = summaryDialog.querySelector(".gallery-summary-glass");
+  for (const button of [summaryButton, emptySummaryButton]) {
+    button.addEventListener("click", () => summaryDialog.showModal());
+  }
+  summaryDialog.addEventListener("click", event => {
+    if (event.target === summaryDialog || event.target.closest('a[href="#section-04"]')) summaryDialog.close();
+  });
   const stack = section.querySelector(".gallery-stack");
   const results = section.querySelector(".gallery-results");
   const context = section.querySelector(".gallery-context");
-  const reason = section.querySelector(".gallery-reason p");
+  const reason = section.querySelector(".gallery-recommendation-reason");
+  const recommendationFit = section.querySelector(".gallery-recommendation-fit");
+
+  function showIngredientGraph(graph, ingredients, supporting = [], cautions = []) {
+    const labels = { caution: "주의", support: "고민 관련", neutral: "근거 미확인" };
+    const findings = new Map();
+    const add = (ingredient, reason, status) => {
+      const key = truvieCatalog.ingredientKey(ingredient);
+      if (ingredient && !findings.has(key)) findings.set(key, { ingredient, reason, status });
+    };
+    for (const item of cautions) add(item.ingredient, item.reason, "caution");
+    for (const item of supporting) add(item.ingredient, item.reason, "support");
+    for (const ingredient of ingredients) add(ingredient, "현재 확인한 정보에서 이 성분과 입력한 피부 고민의 연결 근거를 찾지 못했어요.", "neutral");
+
+    const list = graph.querySelector("ul");
+    const detail = graph.querySelector(".gallery-ingredient-detail");
+    const axes = [...findings.values()].slice(0, 6);
+    const point = (index, radius) => {
+      const angle = index * 2 * Math.PI / axes.length - Math.PI / 2;
+      return [50 + radius * Math.cos(angle), 50 + radius * Math.sin(angle)];
+    };
+    const svgNode = (tag, attributes) => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      return node;
+    };
+    const chart = svgNode("svg", { viewBox: "0 0 100 100", "aria-hidden": "true", class: "gallery-radar-grid" });
+    const points = radius => axes.map((_, index) => point(index, radius).join(",")).join(" ");
+    if (axes.length >= 3) {
+      for (const radius of [13, 26]) chart.append(svgNode("polygon", { points: points(radius), class: "radar-ring" }));
+      chart.append(svgNode("polygon", {
+        points: axes.map(({ status }, index) => point(index, status === "neutral" ? 13 : 26).join(",")).join(" "),
+        class: "radar-evidence",
+      }));
+    } else if (axes.length) {
+      for (const radius of [13, 26]) chart.append(svgNode("circle", { cx: 50, cy: 50, r: radius, class: "radar-ring" }));
+    }
+    const tiles = axes.map(({ ingredient, reason, status }, index) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      const category = document.createElement("small");
+      const [x, y] = point(index, 38);
+      const [x2, y2] = point(index, 26);
+      const [cx, cy] = point(index, status === "neutral" ? 13 : 26);
+      chart.append(svgNode("line", { x1: 50, y1: 50, x2, y2, class: "radar-spoke" }));
+      const dot = svgNode("circle", { cx, cy, r: status === "support" ? 2 : 1.6, class: "radar-point", "data-ingredient-status": status });
+      item.style.setProperty("--axis-x", x + "%");
+      item.style.setProperty("--axis-y", y + "%");
+      button.type = "button";
+      button.dataset.ingredientStatus = status;
+      button.setAttribute("aria-pressed", "false");
+      category.textContent = labels[status];
+      button.append(ingredient, category);
+      button.addEventListener("click", () => {
+        for (const tile of list.children) tile.firstElementChild.setAttribute("aria-pressed", String(tile === item));
+        detail.textContent = ingredient + " · " + reason;
+      });
+      if (status === "support") {
+        const hitArea = svgNode("circle", { cx, cy, r: 4, class: "radar-point-hit" });
+        hitArea.addEventListener("click", () => button.click());
+        chart.append(hitArea);
+      }
+      chart.append(dot);
+      item.append(button);
+      return item;
+    });
+    graph.querySelector(".gallery-radar-grid")?.remove();
+    list.before(chart);
+    list.replaceChildren(...tiles);
+    list.parentElement.hidden = !tiles.length;
+    detail.textContent = tiles.length ? "성분이나 빛나는 점을 선택하면 피부 고민과의 관계를 볼 수 있어요." : "표시할 성분 정보가 없어요.";
+    graph.hidden = false;
+    if (!graph.closest(".gallery-product-comparison")) tiles[0]?.firstElementChild.click();
+  }
   const selectedProduct = section.querySelector(".gallery-selected-product");
+  const selectedBrand = section.querySelector(".gallery-selected-brand");
+  const selectedIngredients = section.querySelector(".gallery-selected-ingredients");
   const description = section.querySelector(".gallery-description");
   const selectedRank = section.querySelector(".gallery-selected-rank");
-  const ingredients = section.querySelector(".gallery-key-ingredients p");
   const purchaseLink = section.querySelector(".gallery-purchase");
   const linkNote = section.querySelector(".gallery-link-note");
   const sourceLink = section.querySelector(".gallery-source");
@@ -49,14 +133,29 @@
       button.setAttribute("aria-pressed", String(position === active));
       button.tabIndex = position === active ? 0 : -1;
     });
-    reason.textContent = cards[index].product.reason;
+    const product = cards[index].product;
+    const evidence = product.evidence;
+    const reasons = (evidence?.ingredients ?? []).slice(0, 2)
+      .map(({ ingredient, reason }) => ingredient + " · " + reason);
+    reason.textContent = [...reasons, product.reason].filter(Boolean).join(" ");
+    reason.hidden = !reason.textContent;
+    recommendationFit.hidden = !reason.textContent;
+    recommendationFit.querySelector(".gallery-recommendation-status").textContent = evidence?.ingredients?.length || evidence?.concern
+      ? "입력한 피부 고민에 맞춰 고려할 수 있는 제품이에요."
+      : evidence?.texture || evidence?.finish
+        ? "원하는 사용감에는 맞지만, 피부 고민과의 적합성은 확인하기 어려워요."
+        : "확인된 정보만으로 피부 적합성을 판단하기 어려워요.";
     selectedProduct.hidden = section.dataset.showcase !== "verified";
-    selectedProduct.textContent = [cards[index].product.brand, cards[index].product.name].filter(Boolean).join(" · ");
+    selectedProduct.textContent = product.name;
+    selectedBrand.textContent = product.brand ?? "";
+    selectedBrand.hidden = selectedProduct.hidden || !selectedBrand.textContent;
     description.textContent = cards[index].product.role ?? "";
-    description.hidden = section.dataset.showcase !== "verified" || !description.textContent;
-    const { priority, keyIngredients, detailUrl, source, purchaseUrl, ingredientScope } = cards[index].product;
+    description.hidden = Boolean(evidence) || section.dataset.showcase !== "verified" || !description.textContent;
+    const { priority, keyIngredients, fullIngredients, detailUrl, source, purchaseUrl, ingredientScope } = cards[index].product;
     selectedRank.textContent = priority ?? "";
-    ingredients.textContent = keyIngredients?.length ? keyIngredients.slice(0, 3).join(" · ") : "확인된 주요 성분 정보가 없어요.";
+    showIngredientGraph(results.querySelector(".gallery-evidence"), keyIngredients?.length ? keyIngredients : fullIngredients ?? [], evidence?.ingredients);
+    selectedIngredients.textContent = keyIngredients?.length ? "주요 성분 · " + keyIngredients.join(", ") : "";
+    selectedIngredients.hidden = !selectedIngredients.textContent;
     for (const [link, url] of [[sourceLink, detailUrl ?? source], [purchaseLink, purchaseUrl]]) {
       link.hidden = !isOfficialLink(url);
       if (link.hidden) link.removeAttribute("href");
@@ -181,7 +280,7 @@
       return card;
     });
     stack.replaceChildren(...cards.map(card => card.button));
-    context.textContent = criteria.recommendationProfile?.summary || criteria.discoveredPerspective?.criterion || "입력한 제품 조건을 바탕으로 고른 비교 후보입니다.";
+    context.textContent = "피부 고민과 성분 정보를 바탕으로 제안합니다.";
     disclosure.textContent = "제조사가 공개한 제품 특성을 선택 기준과 비교했어요. 실제 사용감과 효과는 개인마다 다를 수 있어요.";
     disclosure.hidden = true;
     const labels = criteria.productSelectionCriteria.selected.map(item => item.label);
@@ -213,6 +312,9 @@
     pending?.abort();
     comparison.hidden = true;
     purposePanel.hidden = true;
+    summaryButton.hidden = true;
+    emptySummaryButton.hidden = true;
+    if (summaryDialog.open) summaryDialog.close();
     purposeItems.replaceChildren();
     section.classList.remove("is-entering-showcase", "is-reentering-gallery", "is-curating-entry");
     results.hidden = true;
@@ -228,20 +330,25 @@
 
   section.addEventListener("truvie:show-recommendations", event => {
     const { products, analysis, message } = event.detail;
-    const onlyFormula = analysis.productComparison?.featuredProduct;
-    const summaries = onlyFormula ? [] : (analysis.purposeResults ?? []).filter(item => item.id !== "products" || !products?.length);
+    const summaries = analysis.productComparison ? [] : (analysis.purposeResults ?? []);
     purposeItems.replaceChildren(...summaries.map(({ id, label, summary }) => {
       const item = document.createElement("article");
       const title = document.createElement("h3");
       const copy = document.createElement("p");
       title.textContent = label;
-      copy.textContent = id === "products" && !products?.length ? message || summary : summary;
+      copy.textContent = id === "products" && !products?.length && !analysis.recommendationRequested ? message || summary : summary;
       item.append(title, copy);
       return item;
     }));
     purposePanel.hidden = !summaries.length;
+    summaryButton.hidden = !products?.length || !summaries.length || Boolean(analysis.productComparison);
+    emptySummaryButton.hidden = !analysis.recommendationRequested || Boolean(products?.length) || !summaries.length;
+    if (summaryDialog.open) summaryDialog.close();
+    if (summaryButton.hidden && emptySummaryButton.hidden) summaryDialog.before(purposePanel);
+    else summaryGlass.append(purposePanel);
     if (analysis.productComparison) {
-      const { name, status, match, note, ingredients, image, usage, supporting, cautions, scopeLabel, ingredientScope, needsAlternative, sourceUrl, market } = analysis.productComparison;
+      const { id, name, status, match, note, ingredients, image, usage, supporting, cautions, scopeLabel, ingredientScope, featuredProduct, sourceUrl, market } = analysis.productComparison;
+      comparison.dataset.featured = featuredProduct ? id : "";
       const formulaSource = comparison.querySelector(".gallery-formula-source");
       formulaSource.hidden = !isOfficialLink(sourceUrl);
       if (formulaSource.hidden) formulaSource.removeAttribute("href");
@@ -256,27 +363,17 @@
       const fields = {
         "#gallery-comparison-title": name,
         ".gallery-comparison-status": status,
-        ".gallery-comparison-usage": usage === "using" ? "사용 중인 제품" : "구매 고민 중인 제품",
+        ".gallery-comparison-usage": usage === "using" ? "사용 중인 제품" : usage === "considering" ? "구매 고민 중인 제품" : "",
         ".gallery-comparison-scope": market ? scopeLabel + " · " + market : scopeLabel,
         ".gallery-comparison-match": match,
-        ".gallery-comparison-note": note + (needsAlternative && !products?.length ? " 피하는 성분을 대조할 수 있는 검증된 대안 제품은 아직 없어요." : ""),
+        ".gallery-comparison-note": note,
         ".gallery-comparison-ingredients": ingredients,
       };
       for (const [selector, value] of Object.entries(fields)) comparison.querySelector(selector).textContent = value;
-      for (const [selector, findings, empty] of [
-        [".gallery-comparison-support", supporting, "제공된 목록에서 피부 고민과 연결할 근거가 확인되지 않았어요."],
-        [".gallery-comparison-caution", cautions, "제공된 목록에서 피하는 성분과 일치하는 항목이 확인되지 않았어요."],
-      ]) {
-        const target = comparison.querySelector(selector);
-        target.textContent = findings.length ? "" : empty;
-        for (const { ingredient, reason } of findings) {
-          const item = document.createElement("p");
-          const name = document.createElement("strong");
-          name.textContent = ingredient;
-          item.append(name, " · " + reason);
-          target.append(item);
-        }
-      }
+      const formula = ingredients ? ingredients.split(", ") : [];
+      const formulaKeys = new Set(formula.map(truvieCatalog.ingredientKey));
+      const isIngredient = item => formulaKeys.has(truvieCatalog.ingredientKey(item.ingredient));
+      showIngredientGraph(comparison.querySelector(".gallery-evidence"), formula, supporting, cautions.filter(isIngredient));
       const details = comparison.querySelector("details");
       details.open = false;
       details.querySelector("summary").textContent = ingredientScope === "full" ? "검토한 전성분 보기" : "검토한 주요 성분 보기";
@@ -286,12 +383,19 @@
       results.hidden = true;
       galleryReturn.hidden = true;
       section.dataset.analysisState = "compared";
-      if (needsAlternative && products?.length) mountShowcase(products, analysis);
       section.setAttribute("aria-labelledby", "gallery-comparison-title");
     } else if (products?.length) {
       galleryIntro.hidden = true;
       mountShowcase(products, analysis);
 
+    } else if (analysis.recommendationRequested) {
+      section.dataset.analysisState = "unavailable";
+      section.setAttribute("aria-labelledby", introHeading.id);
+      introHeading.textContent = "맞춤 추천 결과";
+      introCopy.textContent = message;
+      galleryIntro.hidden = false;
+      results.hidden = true;
+      galleryReturn.hidden = true;
     } else if (summaries.length) {
       galleryIntro.hidden = true;
       results.hidden = true;

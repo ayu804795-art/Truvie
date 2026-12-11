@@ -35,7 +35,6 @@
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const productContext = find(".studio-product-context");
   const avoidIngredients = find("#studio-avoid-ingredients");
-  const productLink = document.querySelector(".hero-product-analysis");
   const guide = find("#studio-input-guide");
   const brandField = find("#studio-product-brand");
   const productNameField = find("#studio-product-name");
@@ -49,7 +48,10 @@
   const productIdentity = () => normalize(brandField.value) + ":" + normalize(productNameField.value);
   let variantIdentity;
   const usageFields = [...productContext.querySelectorAll('input[type="radio"]')];
-  const fitButton = categories.find(button => button.dataset.topic === "fit");
+  const featuredLabel = find(".studio-featured-product");
+  const categoryControls = find(".studio-categories");
+  const categoryHint = find(".studio-category-hint");
+  let featuredSelection;
   const chosenUsage = () => usageFields.find(field => field.checked)?.value;
   const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const splitIngredients = value => [...new Set(value.normalize("NFKC")
@@ -59,8 +61,12 @@
     .filter(item => /\p{L}{2,}/u.test(item) && !/^(?:주요\s*성분|전성분|성분|없음|미상|모름|unknown|ingredients)$/i.test(item)))];
   const cardProducts = [...document.querySelectorAll(".hero-product-info article")].map(card => ({
     id: card.id,
-    image: card.id === "truvie-skin-info" ? "assets/truvie-skin-still.jpg" : "assets/truvie-cream-still.jpg",
+    image: card.dataset.image ?? (card.id === "truvie-skin-info" ? "assets/truvie-skin-still.jpg" : "assets/truvie-cream-still.jpg"),
     name: card.querySelector(".hero-product-name").textContent.trim(),
+    ingredients: splitIngredients(card.querySelector(".hero-product-ingredients p").textContent),
+    ingredientScope: "full",
+    ingredientSource: card.dataset.formula === "concept" ? "concept" : "showcase",
+    featuredProduct: true,
   }));
   let discovery;
   let recommendationProfile;
@@ -86,7 +92,7 @@
 
   function validateIntake() {
     clearInputGuide();
-    if (!selectedCategories().length) return requireInput(categories[0], "분석 항목을 한 가지 이상 선택해 주세요.");
+    if (!featuredSelection && !selectedCategories().length) return requireInput(categories[0], "분석 항목을 한 가지 이상 선택해 주세요.");
     if (!productContext.hidden) {
       if (!chosenUsage()) return requireInput(usageFields[0], "제품의 사용 상태를 선택해 주세요.");
       if (!brandField.value.trim()) return requireInput(brandField, "브랜드명을 입력해 주세요.");
@@ -108,18 +114,25 @@
     return false;
   }
 
-  productLink.addEventListener("click", event => {
+  for (const productLink of document.querySelectorAll(".hero-product-analysis")) productLink.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const product = cardProducts.find(item => item.id === productLink.dataset.product);
     if (!product) return;
-    brandField.value = "Truvie";
-    productNameField.value = product.name;
-    if (!chosenUsage()) usageFields[1].checked = true;
-    fitButton.setAttribute("aria-pressed", "true");
+    featuredSelection = product;
     clearInputGuide();
     resetAnalysis();
     syncPlaceholder();
   });
+
+  for (const link of document.querySelectorAll('.site-header a[href="#section-04"], .hero-product-skip')) {
+    link.addEventListener("click", event => {
+      if (!featuredSelection || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      featuredSelection = undefined;
+      clearInputGuide();
+      resetAnalysis();
+      syncPlaceholder();
+    });
+  }
 
   variantField.addEventListener("change", () => variantChoices.set(productIdentity(), variantField.value));
   for (const inputEvent of ["input", "change"]) {
@@ -133,7 +146,7 @@
   function findProductRecord(brand, name) {
     if (["truvie", "truevie", "트루비"].includes(normalize(brand))) {
       const featured = cardProducts.find(item => normalize(item.name) === normalize(name));
-      if (featured) return { ...featured, featuredProduct: true, ingredients: [], variants: [] };
+      if (featured) return { ...featured, variants: [] };
     }
     let record;
     document.dispatchEvent(new CustomEvent("truvie:lookup-product", {
@@ -174,6 +187,13 @@
   }
 
   function selectedProduct() {
+    if (featuredSelection) {
+      return {
+        ...featuredSelection,
+        name: "Truvie · " + featuredSelection.name,
+        brand: "Truvie", productName: featuredSelection.name, concern: concern.value.trim(),
+      };
+    }
     if (productContext.hidden) return null;
     const brand = brandField.value.trim();
     const name = productNameField.value.trim();
@@ -186,7 +206,7 @@
       brand, productName: name, usage: chosenUsage(),
       concern: concern.value.trim(),
       registered: Boolean(record),
-      image: record?.image, featuredProduct: Boolean(record?.featuredProduct),
+      id: record?.id, image: record?.image, featuredProduct: Boolean(record?.featuredProduct),
       ingredients: hasIngredients ? [...verifiedIngredients] : splitIngredients(formulaField.value),
       sourceUrl: hasIngredients ? variant?.source ?? record.sourceUrl : undefined,
       market: hasIngredients ? variant?.market ?? record.market : undefined,
@@ -196,8 +216,22 @@
   }
 
   const { ingredientKey, ingredientReason } = truvieCatalog;
+  const showcaseMoisturizers = {
+    글리세린: "수분을 끌어당겨 건조함과 당김을 고려할 때 살펴볼 성분이에요.",
+    소듐하이알루로네이트: "수분을 유지하는 데 쓰이는 보습 성분이에요.",
+    스쿠알란: "피부 표면을 부드럽게 하는 유연 성분이에요.",
+    세라마이드엔피: "피부 장벽의 지질을 보완하는 보습 제품에 쓰이는 성분이에요.",
+  };
 
   function compareFormula(product) {
+    if (!product.ingredients.length) {
+      return {
+        ...product, ingredients: "", supporting: [], cautions: [], scopeLabel: "공식 성분표 미확인",
+        status: "성분 기반 적합도 검토를 보류했어요",
+        match: "이 제품의 검증된 성분표가 아직 등록되지 않았어요.",
+        note: "피부 고민과 대조할 공식 성분 정보가 확보되면 제품 적합도를 검토할 수 있어요.",
+      };
+    }
     const { avoid, concerns } = recommendationProfile ?? { avoid: [], concerns: [] };
     const avoided = new Set(avoid);
     const supporting = [];
@@ -210,22 +244,35 @@
       if (avoided.has(key)) {
         cautions.push({ ingredient, reason: "입력한 피하는 성분과 이름이 일치해요." });
       } else {
-        const reason = ingredientReason(ingredient, concerns);
+        const reason = product.featuredProduct && concerns.includes("dryness") && showcaseMoisturizers[ingredient]
+          || ingredientReason(ingredient, concerns);
         if (reason) supporting.push({ ingredient, reason });
       }
     }
 
     const full = product.ingredientScope === "full";
     const caution = cautions.length > 0;
-    const status = caution ? "피하는 성분이 확인됐어요"
-      : recommendationHeld ? "피부 반응을 먼저 확인해 주세요"
-      : supporting.length ? "피부 고민과 관련된 성분이 확인됐어요"
-      : "제공된 정보로는 적합도를 판단하기 어려워요";
-    const match = caution ? "일치한 성분을 기준으로 제품 사용 또는 구매를 다시 검토해 보세요."
-      : recommendationHeld ? "입력한 피부 반응이 있어 적합도 판단을 보류했어요."
-      : supporting.length && product.usage === "using" ? "현재 사용하면서 불편함이 없다면 사용을 유지할 수 있어요."
-      : supporting.length ? "확인된 성분의 역할을 기준으로 구매를 검토해 보세요."
-      : "판단에 사용할 성분 근거나 피부 고민과의 연결이 충분하지 않아요.";
+    const richTexture = product.id === "truvie-cream-info"
+      && (concerns.includes("shine") || recommendationProfile?.excludedTextures?.includes("cream"));
+    if (richTexture) cautions.push({
+      ingredient: "보습 크림 제형",
+      reason: "번들거림이 고민이거나 크림을 피한다면, 시어버터와 스쿠알란을 포함한 이 제형이 원하는 사용감과 다를 수 있어요.",
+    });
+    const status = caution ? "추천하지 않아요."
+      : recommendationHeld ? "추천을 보류했어요."
+      : richTexture ? "사용감에 따라 달라요."
+      : supporting.length ? "보습 후보로 추천해요."
+      : "적합성을 판단하기 어려워요.";
+    const relevantIngredients = supporting.slice(0, 2).map(item => item.ingredient).join(", ");
+    const textureReason = concerns.includes("shine")
+      ? "입력하신 번들거림을 고려하면 이 크림의 보습감이 원하는 마무리와 다를 수 있어요."
+      : "크림 제형을 피하고 싶다고 하셨으므로 이 제품의 제형은 선호에 맞지 않아요.";
+    const match = caution ? "피한다고 입력한 성분(" + cautions.filter(item => avoided.has(ingredientKey(item.ingredient)))
+      .map(item => item.ingredient).join(", ") + ")이 들어 있어 사용이나 구매를 권하기 어려워요."
+      : recommendationHeld ? "입력하신 피부 반응이 있어 성분표만으로 현재 피부에 맞는지 판단하기 어려워요."
+      : richTexture ? (supporting.length ? "건조함에는 보습 후보예요. " : "") + textureReason
+      : supporting.length ? "말씀하신 건조함과 당김을 기준으로 보면, " + relevantIngredients + " 등이 들어 있어 보습 제품으로 고려할 만해요."
+      : "현재 성분표에서 입력하신 피부 고민에 이 제품이 도움이 될 근거를 확인하기 어려워요.";
     const restriction = full
       ? "제공된 전성분 전체를 비교했어요. 배합 농도와 실제 피부 반응은 성분 목록으로 판단할 수 없어요."
       : "제공된 주요 성분만 비교했어요. 목록에 없는 성분의 포함 여부, 배합 농도, 실제 피부 반응은 확인할 수 없어요.";
@@ -234,22 +281,13 @@
       ...product,
       ingredients: product.ingredients.join(", "),
       status, match, supporting, cautions, note: unmatched + restriction,
-      scopeLabel: (product.ingredientSource === "catalog" ? "등록된 " : "입력한 ") + (full ? "전성분 검토" : "주요 성분 검토"),
-      needsAlternative: caution && !recommendationHeld && !product.featuredProduct,
+      scopeLabel: product.ingredientSource === "concept" ? "콘셉트 성분표 검토"
+        : product.ingredientSource === "showcase" ? "제품 소개에 등록된 전성분 검토"
+        : (product.ingredientSource === "catalog" ? "등록된 " : "입력한 ") + (full ? "전성분 검토" : "주요 성분 검토"),
       avoidedIngredients: [...avoided],
     };
   }
 
-  function acceptsAlternative(candidate, comparison) {
-    const formula = candidate.fullIngredients;
-    return candidate.formulaVerified === true
-      && typeof candidate.brand === "string" && Boolean(candidate.brand.trim())
-      && (normalize(candidate.brand) !== normalize(comparison.brand)
-        || normalize(candidate.name) !== normalize(comparison.productName))
-      && Array.isArray(formula) && formula.length > 0
-      && formula.every(item => typeof item === "string" && item.trim())
-      && !formula.some(item => comparison.avoidedIngredients.includes(ingredientKey(item)));
-  }
   let evidence = [];
   let recommendationHeld = false;
   let nearCategory;
@@ -371,14 +409,14 @@
   ];
   function prepareDiscovery() {
     const input = concern.value.trim().replace(/\s+/g, " ");
-    const observed = input.replace(/(?:당기|땅기|건조하|번들거리|끈적이)지\s*(?:않|없)[\p{L}]*/gu, "")
+    const observed = input.replace(/(?:당기|땅기|건조하|번들거리|끈적이|민감하|예민하)지\s*(?:않|없)[\p{L}]*/gu, "")
       .replace(/(?:당김|건조함|번들거림|유분|끈적임)(?:이|은|도)?\s*(?:없|아니)[\p{L}]*/gu, "");
     const interests = new Set(selectedCategories().map(button => button.dataset.topic));
     const relevance = item => item.clues.length * 2 + Number(interests.has(item.sampleId)) + Number(Boolean(item.specific)) * 2;
     const matches = discoveries.filter(item => !item.exclude?.test(observed) && item.clues.every(clue => clue.test(observed)))
       .sort((left, right) => relevance(right) - relevance(left));
     discovery = matches[0];
-    const avoid = productContext.hidden ? [] : splitIngredients(avoidIngredients.value);
+    const avoid = splitIngredients(avoidIngredients.value);
     recommendationProfile = truvieCatalog.profile(input, observed, matches.map(item => item.id), avoid);
     const signals = [
       ["상황", /세안\s*(?:직)?후|샤워\s*후|마스크|운동\s*후|아침|오후|저녁|밤|시간이?\s*지나|몇\s*시간|바른\s*직후|다시|겨울|여름/g],
@@ -415,9 +453,12 @@
 
   function syncPlaceholder() {
     const ids = selectedCategories().map(button => button.dataset.topic);
-    productContext.hidden = !ids.includes("fit");
+    categoryControls.hidden = categoryHint.hidden = Boolean(featuredSelection);
+    featuredLabel.hidden = !featuredSelection;
+    featuredLabel.querySelector("strong").textContent = featuredSelection ? "Truvie · " + featuredSelection.name : "";
+    productContext.hidden = Boolean(featuredSelection) || !ids.includes("fit");
     const usage = chosenUsage();
-    concern.placeholder = !productContext.hidden
+    concern.placeholder = featuredSelection ? "이 제품과 함께 살펴볼 피부 고민을 알려주세요." : !productContext.hidden
       ? usage === "using" ? "제품 사용 경험과 피부 고민을 알려주세요."
         : usage === "considering" ? "구매를 고민하는 이유와 피부 고민을 알려주세요."
         : "제품 사용 상태를 선택하고 피부 고민을 알려주세요."
@@ -455,94 +496,6 @@
     const heading = document.getElementById(productSection.getAttribute("aria-labelledby"));
     await window.truvieVisitSection(productSection, { focus: heading ?? productSection });
   }
-
-  const deskEase = "cubic-bezier(.3, .68, .32, 1)";
-  let deskAnimation;
-  let deskFrame;
-
-  function paintDeskEntry(progress) {
-    studio.dispatchEvent(new CustomEvent("truvie:desk-approach", { detail: progress }));
-  }
-
-  function clearDeskEntry() {
-    studio.classList.remove("studio-content-pending", "is-desk-arriving", "is-desk-preview");
-    studio.dispatchEvent(new CustomEvent("truvie:desk-approach", { detail: null }));
-  }
-
-  function revealIntake(keepVisible = false) {
-    return [
-      [find("#studio-title"), 800, 20],
-      [find(".studio-desk-note"), 1390, 0],
-      [find(".studio-actions"), 1640, 0],
-    ].map(([node, delay, distance], index) => node.animate([
-      { opacity: keepVisible ? .86 : 0, translate: `-${distance}px 0` },
-      { opacity: 1, translate: "0 0" },
-    ], { delay, duration: index === 0 ? 900 : 700, easing: deskEase, fill: "backwards" }));
-  }
-
-  function previewDesk() {
-    if (!deskAnimation && !intake.hidden && !reducedMotion.matches && !intake.contains(document.activeElement)) {
-      studio.classList.add("is-desk-preview");
-    }
-  }
-
-  studio.addEventListener("truvie:section-enter", event => {
-    if (intake.hidden || reducedMotion.matches || intake.contains(document.activeElement)) {
-      studio.classList.remove("is-desk-preview");
-      return;
-    }
-    abortPassiveDesk();
-    const returning = event.detail.direction < 0;
-    studio.classList.toggle("studio-content-pending", !returning);
-    studio.classList.add("is-desk-arriving");
-    studio.classList.remove("is-desk-preview");
-    paintDeskEntry(0);
-    const duration = 1550;
-    const started = performance.now();
-    deskAnimation = [];
-    function advance(now) {
-      const progress = Math.min(1, (now - started) / duration);
-      paintDeskEntry(progress);
-      if (progress < 1) deskFrame = requestAnimationFrame(advance);
-      else {
-        const effects = revealIntake(returning);
-        deskAnimation = effects;
-        studio.classList.remove("studio-content-pending");
-        Promise.allSettled(effects.map(effect => effect.finished)).then(() => {
-          if (deskAnimation !== effects) return;
-          deskAnimation = undefined;
-          clearDeskEntry();
-        });
-      }
-    }
-    deskFrame = requestAnimationFrame(advance);
-  });
-
-  function abortPassiveDesk() {
-    if (!deskAnimation) return;
-    deskAnimation.forEach(effect => effect.cancel());
-    deskAnimation = undefined;
-    cancelAnimationFrame(deskFrame);
-    clearDeskEntry();
-  }
-
-  studio.addEventListener("truvie:section-leave", () => {
-    abortPassiveDesk();
-    studio.classList.remove("is-desk-preview");
-  });
-  studio.addEventListener("focusin", event => {
-    if (intake.contains(event.target)) {
-      abortPassiveDesk();
-      studio.classList.remove("is-desk-preview");
-    }
-  });
-  reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) {
-      abortPassiveDesk();
-      studio.classList.remove("is-desk-preview");
-    }
-  });
-  if (location.hash !== "#section-05") previewDesk();
 
   studio.addEventListener("pointermove", event => {
     if (event.pointerType !== "mouse" || intake.hidden) return;
@@ -590,6 +543,7 @@
   }
   concern.addEventListener("input", clearConcernGuide);
   concern.addEventListener("input", resetAnalysis);
+  avoidIngredients.addEventListener("input", resetAnalysis);
   concern.addEventListener("input", sizeConcern);
   let concernWidth = 0;
   new ResizeObserver(([entry]) => {
@@ -628,7 +582,15 @@
     resetAnalysis();
     productSection.dataset.analysisState = "processing";
     studio.classList.add("is-reviewing");
+    const requestsRecommendations = !featuredSelection && productContext.hidden
+      && selectedCategories().some(button => button.dataset.topic === "products");
     try {
+      prepareDiscovery();
+      if (requestsRecommendations && !recommendationHeld && !recommendationProfile.hasSearchCriteria) {
+        resetAnalysis();
+        requireInput(concern, "피부에서 느끼는 불편이나 찾는 제품 종류를 알려주세요. 예를 들어 ‘볼이 건조하고 당겨요’ 또는 ‘가벼운 보습제를 찾고 있어요’처럼 적어 주세요.");
+        return;
+      }
       find(".studio-criteria-layers").replaceChildren();
       start.classList.add("is-focusing");
 
@@ -636,24 +598,25 @@
       processing.classList.add("studio-review");
       show(processing, processingTitle);
 
-      const discoveryWork = Promise.resolve().then(prepareDiscovery);
-      const [discoveryResult] = await Promise.allSettled([
-        discoveryWork,
-        showReviewMessage(processingTitle.textContent, 600),
-      ]);
+      await showReviewMessage(processingTitle.textContent, 600);
       if (productSection.dataset.analysisState !== "processing") return;
 
-      const readProducts = showReviewMessage("나에게 맞는 화장품을 찾고 있어요.", 300, 250);
+      const readProducts = showReviewMessage(
+        featuredSelection || !productContext.hidden
+          ? "선택한 제품이 내 피부에 잘 맞는지 분석하고 있어요."
+          : "나에게 맞는 화장품을 찾고 있어요.",
+        300, 250,
+      );
       let analysis;
       let selection = [];
       try {
-        if (discoveryResult.status === "rejected") throw discoveryResult.reason;
         analysis = discoveryCriteria();
+        analysis.recommendationRequested = requestsRecommendations;
         const comparison = analysis.productComparison;
-        const wantsRecommendations = analysis.recommendationProfile?.categories.length && !recommendationHeld && !discovery?.requiresObservation;
-        if (comparison?.needsAlternative || (!comparison && wantsRecommendations)) {
+        const wantsRecommendations = analysis.recommendationProfile?.categories.length && !recommendationHeld
+          && (requestsRecommendations || !discovery?.requiresObservation);
+        if (!comparison && wantsRecommendations) {
           const detail = { criteria: analysis, respondWith(work) { selection = work; } };
-          if (comparison) detail.acceptAlternative = candidate => acceptsAlternative(candidate, comparison);
           productSection.dispatchEvent(new CustomEvent("truvie:prepare-products", { detail }));
         }
       } catch (error) {
@@ -669,12 +632,14 @@
         : products === null ? "추천 제품을 불러오지 못했어요. 작성한 내용은 그대로 있어요."
         : !truvieCatalog.isAvailable() ? "서버 제품 정보를 불러오지 못했어요."
         : analysis.recommendationProfile?.avoid.length ? "피하는 성분의 포함 여부를 확인할 수 있는 추천 후보가 아직 없어요."
-        : discovery?.requiresObservation ? discovery.explanation
+        : !requestsRecommendations && discovery?.requiresObservation ? discovery.explanation
+        : requestsRecommendations ? "현재 제품 DB에서 입력한 피부 고민과 조건에 맞는 추천 후보를 찾지 못했어요."
         : !analysis.recommendationProfile?.categories.length ? "피부 고민을 느끼는 상황이나 찾는 제품 종류를 조금 더 알려주세요."
         : "확인된 제품 중 이 기준에 맞는 추천 후보가 없어요.";
       await showRecommendations(analysis, products, message);
     } catch {
-      await showRecommendations(discoveryCriteria(), [], "피부 고민을 살펴보는 중 문제가 생겼어요. 작성한 내용은 그대로 있어요.");
+      await showRecommendations({ ...discoveryCriteria(), recommendationRequested: requestsRecommendations }, null,
+        "피부 고민을 살펴보는 중 문제가 생겼어요. 작성한 내용은 그대로 있어요.");
     } finally {
       start.classList.remove("is-focusing");
       studio.classList.remove("is-reviewing");
@@ -715,7 +680,8 @@
   }
 
   function discoveryCriteria() {
-    const interests = selectedCategories().map(button => ({ id: button.dataset.topic, label: button.textContent }));
+    const interests = featuredSelection ? [{ id: "fit", label: "제품 적합도" }]
+      : selectedCategories().map(button => ({ id: button.dataset.topic, label: button.textContent }));
     const product = selectedProduct();
     const selected = discovery ? [{ id: discovery.id, sampleId: discovery.sampleId, label: discovery.criterion }] : [];
     return {

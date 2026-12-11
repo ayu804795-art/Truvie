@@ -82,4 +82,4 @@ http.createServer((request, response) => {
     if (response.headersSent) response.destroy();
     else response.writeHead(503).end();
   }
-}).listen(port, "127.0.0.1", () => console.log(`Truvie http://127.0.0.1:${port}/`));
+}).listen(port, process.env.TRUVIE_HOST ?? "127.0.0.1", () => console.log(`Truvie listening on port ${port}`));

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: truvie
+    runtime: node
+    plan: free
+    buildCommand: node --check server/start.cjs
+    startCommand: node server/start.cjs
+    healthCheckPath: /api/catalog
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.0
+      - key: TRUVIE_HOST
+        value: 0.0.0.0

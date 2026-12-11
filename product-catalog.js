@@ -7,7 +7,7 @@ const truvieCatalog = (() => {
   let available = false;
   const ingredientKey = value => aliases.get(normalize(bareLabel(value))) ?? normalize(bareLabel(value));
   const concernLabels = {
-    dryness: "건조함", shine: "번들거림", cleansing: "세안 후 당김",
+    dryness: "건조함", shine: "번들거림", sensitivity: "민감한 피부의 보습·세안", cleansing: "세안 후 당김",
     removal: "메이크업 제거", sunscreen: "선크림 사용감", makeup: "베이스 마무리",
   };
   const categoryPatterns = {
@@ -36,6 +36,9 @@ const truvieCatalog = (() => {
     }
     for (const link of productIngredients) {
       aliases.set(normalize(bareLabel(link.label)), link.ingredientId);
+    }
+    for (const [ko, inci] of [["리모넨", "limonene"], ["라놀린", "lanolin"]]) {
+      aliases.set(ko, aliases.get(inci) ?? inci);
     }
     const water = aliases.get(normalize("WATER / AQUA / EAU")) ?? aliases.get("water");
     if (water) {
@@ -112,6 +115,7 @@ const truvieCatalog = (() => {
     const concerns = [];
     if (/건조|당김|당겨|당기|푸석/.test(observed)) concerns.push("dryness");
     if (/번들|유분|피지|기름지/.test(observed)) concerns.push("shine");
+    if (/민감|예민|쉽게\s*(?:붉|따갑|따가|자극)/.test(observed)) concerns.push("sensitivity");
     if (discoveryIds.includes("cleansing-comfort")) concerns.push("cleansing");
     if (discoveryIds.includes("makeup-removal")) concerns.push("removal");
     if (discoveryIds.includes("sunscreen-finish")) concerns.push("sunscreen");
@@ -136,17 +140,17 @@ const truvieCatalog = (() => {
     }
 
     const byConcern = {
-      dryness: "moisturizer", shine: "moisturizer", cleansing: "cleanser", removal: "makeup-remover",
+      dryness: "moisturizer", shine: "moisturizer", sensitivity: "moisturizer", cleansing: "cleanser", removal: "makeup-remover",
       sunscreen: "sunscreen", makeup: "makeup",
     };
-    const specific = concerns.filter(id => !["dryness", "shine"].includes(id));
-    const inferred = (specific.length ? specific : concerns).map(id => byConcern[id]);
+    const inferred = concerns.map(id => byConcern[id]);
     const inferredTextureCategory = textures.some(texture => ["lotion", "cream", "gel"].includes(texture)) ? ["moisturizer"] : [];
-    const categories = [...new Set(wanted.length ? wanted : inferred.length ? inferred : inferredTextureCategory)]
-      .filter(id => !declines(categoryPatterns[id]));
+    const searchCategories = wanted.length ? wanted : inferred.length ? inferred : inferredTextureCategory;
+    const categories = [...new Set(searchCategories)].filter(id => !declines(categoryPatterns[id]));
     const preferences = [...new Set([...textures, ...traits])];
     const labels = [...concerns.map(id => concernLabels[id]), ...preferences.map(id => textureLabels[id])];
-    return { concerns, categories, textures, traits, excludedTextures, avoid: [...avoid], summary: labels.join(" · ") };
+    return { concerns, categories, hasSearchCriteria: searchCategories.length > 0,
+      textures, traits, excludedTextures, avoid: [...avoid], summary: labels.join(" · ") };
   }
 
   function validAlternative(product, comparison) {
@@ -174,6 +178,10 @@ const truvieCatalog = (() => {
       if (concerns.includes("dryness") && (product.category === "moisturizer"
           || product.category === "sunscreen" && product.traits.includes("dewy"))) supported.push("dryness");
       if (concerns.includes("shine") && product.traits.some(tag => ["fresh", "matte"].includes(tag))) supported.push("shine");
+      if (concerns.includes("sensitivity") && (
+        product.category === "moisturizer" && product.formulaVerified && candidates.some(label => ingredientReason(label, ["dryness"]))
+        || product.category === "cleanser" && product.traits.includes("mild-cleanse")
+      )) supported.push("sensitivity");
       if (concerns.includes("cleansing") && product.traits.includes("mild-cleanse")) supported.push("cleansing");
       if (concerns.includes("removal") && product.category === "makeup-remover") supported.push("removal");
       if (concerns.includes("sunscreen") && product.category === "sunscreen") supported.push("sunscreen");
@@ -187,11 +195,25 @@ const truvieCatalog = (() => {
       if (relatedIngredients.length) reasons.push("건조함과 관련해 볼 수 있는 확인 성분은 " + relatedIngredients.slice(0, 3).join(", ") + "이에요.");
       if (preferences.length) reasons.push("원하신 " + preferences.map(key => textureLabels[key]).join(" · ") + " 조건과 맞아요.");
       if (supported.includes("shine")) reasons.push("번들거림이 신경 쓰일 때 마무리감을 비교할 후보예요.");
-      ranked.push({ product, reasons, preferences: preferences.length, supported: supported.length, ingredients: Math.min(relatedIngredients.length, 3) });
+      if (supported.includes("sensitivity")) reasons.push(product.category === "cleanser"
+        ? "공식 자료에서 약산성 세안제로 확인돼 세안 제형을 비교할 후보예요. 개인의 자극 여부는 확인할 수 없어요."
+        : "공식 전성분표에서 보습 성분을 확인해 보습 후보로 골랐어요. 민감한 피부에 자극이 없다고 판단할 수는 없어요.");
+      const evidence = {
+        concern: supported.map(id => concernLabels[id]).join(" · "),
+        category: description,
+        texture: textures.filter(id => id === product.texture).map(id => textureLabels[id]).join(" · "),
+        finish: traits.filter(id => product.traits.includes(id)).map(id => textureLabels[id]).join(" · "),
+        ingredients: relatedIngredients.slice(0, 6).map(ingredient => ({
+          ingredient,
+          reason: ingredientReason(ingredient, concerns),
+        })),
+        formula: product.formulaVerified ? "공식 전성분표 확인" : product.ingredientScope === "variant" ? "호수별 공식 성분표 확인" : "",
+      };
+      ranked.push({ product, reasons, evidence, preferences: preferences.length, supported: supported.length, ingredients: Math.min(relatedIngredients.length, 3) });
     }
     return ranked.sort((a, b) => b.preferences - a.preferences || b.supported - a.supported
       || b.ingredients - a.ingredients || a.product.id.localeCompare(b.product.id)).slice(0, 3)
-      .map(({ product, reasons }, index) => ({ ...product, reason: reasons.join(" "), priority: priority[index] }));
+      .map(({ product, reasons, evidence }, index) => ({ ...product, reason: reasons.join(" "), evidence, priority: priority[index] }));
   }
 
   document.addEventListener("truvie:lookup-product", event => {

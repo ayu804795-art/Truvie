@@ -8,15 +8,16 @@
   <link rel="preload" href="assets/hero-water-drop.webp" as="image">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=hero-header-preview-15">
-  <link rel="stylesheet" href="skin-studio.css?v=5">
-  <link rel="stylesheet" href="product-gallery.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=hero-header-preview-37">
+  <link rel="stylesheet" href="skin-studio.css?v=15">
+  <link rel="stylesheet" href="product-gallery.css?v=21">
+  <link rel="stylesheet" href="glass-buttons.css?v=12">
   <script src="section-motion.js?v=2" defer></script>
-  <script src="hero.js?v=54" defer></script>
+  <script src="hero.js?v=64" defer></script>
   <script src="hero-magnet.js?v=19" defer></script>
-  <script src="product-catalog.js?v=7" defer></script>
-  <script src="skin-studio.js?v=10" defer></script>
-  <script src="product-gallery.js?v=8" defer></script>
+  <script src="product-catalog.js?v=11" defer></script>
+  <script src="skin-studio.js?v=22" defer></script>
+  <script src="product-gallery.js?v=19" defer></script>
 </head>
 <body id="top">
   <div class="site-loader" hidden aria-hidden="true" lang="en">
@@ -39,7 +40,7 @@
     </div>
   </div>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
-  <header class="site-header">
+  <header class="site-header is-over-hero">
     <svg width="0" height="0" class="header-logo-filter" aria-hidden="true" focusable="false">
       <filter id="header-logo-transparency" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
         <feColorMatrix type="matrix" values="0 0 0 0 0.96  0 0 0 0 0.96  0 0 0 0 0.93  -0.2126 -0.7152 -0.0722 0 1"/>
@@ -52,6 +53,7 @@
     <div class="container header-inner">
       <a class="wordmark" href="#top" aria-label="Truvie 페이지 상단"><img class="brand-logo" src="assets/truvie-wordmark-portfolio.png" width="606" height="213" alt="" hidden><span class="brand-wordmark" aria-hidden="true">Truvie</span></a>
       <nav aria-label="주 메뉴">
+        <a href="#hero-products">제품 소개</a>
         <a href="#section-04">피부 분석</a>
         <a href="#section-05">맞춤 추천</a>
       </nav>
@@ -100,20 +102,32 @@
               </h1>
               <p class="hero-details"><span class="hero-details-full">Truvie는 개인별 피부 상태를 바탕으로 나에게 맞는 화장품과 그 이유를 알려드립니다.</span><span class="hero-details-short">내 피부에 맞는 화장품과 그 이유를 알려드려요.</span></p>
             </div>
-            <a class="hero-cta" href="#section-04">
+            <a class="hero-cta" href="#hero-products">
               <span class="hero-cta-surface">
                 <svg class="hero-scroll-icon" width="20" height="28" viewBox="0 0 20 28" fill="none" aria-hidden="true">
                   <rect x="3" y="1" width="14" height="20" rx="7" stroke="currentColor" stroke-width="1.5"/>
                   <path d="M10 6v4m-3 14 3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <span>내 피부 분석하기</span>
+                <span>제품 둘러보기</span>
               </span>
             </a>
           </div>
         </section>
-        <figure class="hero-product" aria-label="Truvie 시험관 제품 영상">
+        <figure class="hero-product" id="hero-products" tabindex="-1" aria-label="Truvie 제품 전시">
           <svg class="hero-product-clip" width="0" height="0" aria-hidden="true" focusable="false">
             <defs>
+              <filter id="truvie-essence-edge" primitiveUnits="objectBoundingBox">
+                <feGaussianBlur stdDeviation=".0012 .00075"/>
+              </filter>
+              <mask id="truvie-essence-cutout" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox" x="0" y="0" width="1" height="1">
+                <path filter="url(#truvie-essence-edge)" fill="white" stroke="black" stroke-width=".008" d="M.498 .018 C.549 .017 .576 .038 .580 .072 L.582 .178 C.582 .214 .599 .251 .584 .282 Q.580 .292 .572 .300 Q.589 .314 .585 .331 Q.588 .340 .614 .351 C.640 .364 .650 .385 .650 .406 L.650 .949 Q.652 .964 .632 .972 Q.613 .982 .501 .984 Q.396 .984 .366 .970 Q.348 .962 .349 .948 L.349 .404 C.349 .380 .362 .361 .386 .349 Q.413 .339 .414 .330 Q.411 .314 .426 .299 Q.400 .279 .411 .242 L.419 .114 L.420 .073 C.424 .037 .449 .019 .498 .018 Z"/>
+              </mask>
+              <clipPath id="truvie-skin-cutout" clipPathUnits="objectBoundingBox">
+                <path transform="scale(.004166667 .001172333)" d="M22 30 C22 -4 217 -6 218 30 L219 205 Q219 211 210 215 L212 735 C212 806 175 850 120 851 C66 851 29 806 29 735 L29 215 Q20 211 20 205 Z"/>
+              </clipPath>
+              <clipPath id="truvie-cream-cutout" clipPathUnits="objectBoundingBox">
+                <path transform="scale(.004545455 .001262626)" d="M15 26 C15 -4 207 -5 208 26 L209 192 Q208 198 199 199 L199 700 C199 753 163 784 111 786 C61 786 23 754 23 700 L23 199 Q14 198 14 192 Z"/>
+              </clipPath>
               <mask id="truvie-scene-one-mask" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox" x="0" y="0" width="1" height="1">
                 <path fill="white" transform="scale(.001388889 .00078125)" d="M216 44 C218 3 502 3 507 44 L510 302 Q510 315 495 322 L497 1077 C497 1180 468 1275 361 1277 C254 1275 224 1180 225 1077 L228 323 Q213 318 213 304 Z"/>
               </mask>
@@ -123,8 +137,8 @@
             </defs>
           </svg>
           <figcaption class="hero-product-type">
-            <div><span>TRUEVIE</span> <strong>SKIN</strong></div>
-            <div><span>TRUEVIE</span> <strong>CREAM</strong></div>
+            <div><span>TRUVIE</span> <strong>SKIN</strong></div>
+            <div><span>TRUVIE</span> <strong>CREAM</strong></div>
           </figcaption>
           <div class="hero-product-media">
             <div class="hero-product-label">
@@ -164,8 +178,33 @@
               </div>
             </article>
             <a class="hero-product-analysis" href="#section-04">피부 분석하기 <span aria-hidden="true">↗</span></a>
-            <p class="hero-product-next" hidden>↓ 스크롤해서 Cream 보기</p>
+            <button class="hero-product-next" type="button" hidden>Cream 보기 ↓</button>
+            <a class="hero-product-next hero-essence-next" href="#truvie-essence" hidden>Essence 보기 ↓</a>
           </section>
+          <div class="hero-essence" id="truvie-essence" tabindex="-1" aria-label="TRUVIE ESSENCE 제품 전시">
+            <div class="hero-product-type"><div><span>TRUVIE</span> <strong>ESSENCE</strong></div></div>
+            <div class="hero-product-media">
+              <div class="hero-product-label">
+                <img class="hero-essence-image" src="assets/truvie-essence.png" width="971" height="1619" alt="Truvie Nano-Glutathione Brightening Essence 제품">
+                <button class="hero-product-qr" type="button" aria-label="Essence QR · 성분과 가격 보기" aria-controls="hero-essence-info" aria-expanded="false">
+                  <span class="hero-qr-hint" aria-hidden="true">Essence 성분 보기 <span>↗</span></span>
+                </button>
+              </div>
+            </div>
+            <section class="hero-product-info" id="hero-essence-info" aria-labelledby="hero-essence-info-title" hidden>
+              <button class="hero-product-info-close" type="button" aria-label="제품 정보 닫기">×</button>
+              <h2 id="hero-essence-info-title" class="hero-product-kicker">TRUVIE 제품 정보</h2>
+              <article id="truvie-essence-info" data-image="assets/truvie-essence.png" data-formula="concept">
+                <h3 class="hero-product-name">Nano-Glutathione Brightening Essence</h3>
+                <p class="hero-product-spec">에센스 · 1.5 mL · <strong>9,900원</strong></p>
+                <div class="hero-product-ingredients">
+                  <h4>전성분 (콘셉트 예시)</h4>
+                  <p>정제수, 부틸렌글라이콜, 글리세린, 나이아신아마이드, 판테놀, 1,2-헥산다이올, 베타인, 알란토인, 글루타티온, 소듐하이알루로네이트, 카보머, 트로메타민, 에틸헥실글리세린, 다이소듐이디티에이</p>
+                </div>
+              </article>
+              <a class="hero-product-analysis" href="#section-04" data-product="truvie-essence-info">피부 분석하기 <span aria-hidden="true">↗</span></a>
+            </section>
+          </div>
         </figure>
         <a class="hero-product-skip" href="#section-04" hidden>
           제품 소개 건너뛰기 <span aria-hidden="true">↓</span>
@@ -190,6 +229,7 @@
                 <h2 id="studio-title" tabindex="-1">어떤 내용을 분석해 볼까요?</h2>
               </header>
               <div class="studio-desk-note">
+                <p class="studio-featured-product" hidden>선택한 제품 <strong></strong></p>
                 <p class="studio-category-hint" id="studio-category-hint">분석할 항목을 선택해 주세요. 여러 항목을 선택할 수 있어요.</p>
                 <div class="studio-tabs studio-categories" role="group" aria-label="관심 카테고리" aria-describedby="studio-category-hint">
                   <button type="button" data-topic="fit" aria-pressed="false" aria-controls="studio-product-context">제품 적합도</button>
@@ -224,13 +264,15 @@
                     <small id="studio-formula-help">전성분을 입력하면 보다 폭넓은 성분 검토가 가능합니다.</small>
                     <p id="studio-formula-guide" class="studio-input-guide" role="alert" hidden></p>
                   </div>
-                  <label for="studio-avoid-ingredients">평소 피하는 성분 <span>(선택)</span></label>
-                  <input id="studio-avoid-ingredients" type="text" placeholder="여러 성분은 쉼표로 구분해 주세요">
                 </fieldset>
                 <p class="studio-input-guide" id="studio-input-guide" role="alert" hidden></p>
                 <div class="studio-writing-field">
                   <textarea id="studio-concern" class="studio-concern" rows="1" autocomplete="off" aria-label="내 피부 이야기" aria-describedby="studio-concern-guide" placeholder="내 피부에 대해 궁금했던 것을 자유롭게 물어보세요."></textarea>
                   <p class="studio-concern-guide" id="studio-concern-guide" hidden>정확한 분석을 위해 피부 고민이나 화장품 사용 경험을 입력해 주세요.</p>
+                </div>
+                <div class="studio-avoid-field">
+                  <label for="studio-avoid-ingredients">피하거나 알레르기 반응이 있는 성분 (선택)</label>
+                  <input id="studio-avoid-ingredients" type="text" placeholder="예: 향료, 리모넨, 라놀린">
                 </div>
                 <div class="studio-actions">
                   <button class="studio-focus" type="submit">
@@ -257,9 +299,8 @@
                 <p class="gallery-intro-kicker" lang="en">PERSONAL CURATION</p>
                 <h2 id="gallery-intro-title" tabindex="-1">피부 분석부터 시작해주세요.</h2>
                 <p class="gallery-intro-copy">분석 결과를 바탕으로 나에게 맞는 화장품을 선별해 드려요.</p>
-                <a class="studio-focus gallery-intro-cta" href="#section-04">
-                  피부 분석하러 가기 <span class="studio-lens" aria-hidden="true"><i></i><span class="studio-lens-sheen"></span></span>
-                </a>
+                <a class="gallery-intro-cta" href="#section-04">피부 분석하러 가기</a>
+                <button class="gallery-summary-open gallery-summary-empty" type="button" aria-haspopup="dialog" aria-controls="gallery-summary-dialog" hidden>내 피부 분석 요약 보기</button>
               </div>
             </div>
             <section class="gallery-product-comparison" aria-labelledby="gallery-comparison-title" hidden>
@@ -272,21 +313,27 @@
                 <h2 id="gallery-comparison-title" tabindex="-1"></h2>
                 <p class="gallery-comparison-scope"></p>
                 <a class="gallery-formula-source" target="_blank" rel="noopener noreferrer" hidden>공식 성분 출처 ↗</a>
-                <h3 class="gallery-comparison-status"></h3>
-                <dl class="gallery-comparison-facts">
-                  <div><dt>피부 고민과 관련된 성분</dt><dd class="gallery-comparison-support"></dd></div>
-                  <div><dt>확인할 성분과 제품 특성</dt><dd class="gallery-comparison-caution"></dd></div>
-                </dl>
-                <p class="gallery-comparison-match"></p>
+                <div class="gallery-fit-summary">
+                  <h3>이 제품은 내 피부에 잘 맞을까요?</h3>
+                  <p class="gallery-comparison-status"></p>
+                  <h3>이렇게 판단했어요</h3>
+                  <p class="gallery-comparison-match"></p>
+                </div>
+                <figure class="gallery-evidence" hidden>
+                  <figcaption>주요 성분과 내 피부</figcaption>
+                  <div class="gallery-radar"><ul aria-label="성분과 피부 고민의 관계"></ul></div>
+                  <p class="gallery-ingredient-detail" aria-live="polite"></p>
+                </figure>
                 <p class="gallery-comparison-note"></p>
                 <details><summary>제품 전성분 보기</summary><p class="gallery-comparison-ingredients"></p></details>
                 <a href="#section-04">다시 분석하기 ↗</a>
               </div>
             </section>
             <header class="gallery-heading">
-              <p class="gallery-kicker" lang="en">DISCOVER YOUR MATCH</p>
-              <h2 id="promise-title" tabindex="-1">내 피부를 위한 제품 큐레이션</h2>
-              <p class="gallery-context">탐색 기준을 반영하면 제품을 비교할 관점을 확인할 수 있어요.</p>
+              <p class="gallery-kicker" lang="en">PERSONALIZED ANALYSIS</p>
+              <h2 id="promise-title" tabindex="-1">내 피부에 맞는 선택의 기준</h2>
+              <p class="gallery-context">피부 고민과 성분 정보를 바탕으로 제안합니다.</p>
+              <button class="gallery-summary-open" type="button" aria-haspopup="dialog" aria-controls="gallery-summary-dialog" hidden>내 피부 분석 요약 보기</button>
             </header>
             <div class="gallery-results" hidden>
               <div class="gallery-criterion" hidden>
@@ -296,10 +343,21 @@
               <div class="gallery-stack" role="group" aria-label="추천 제품"></div>
               <div class="gallery-reason" aria-live="polite">
                 <span class="gallery-selected-rank"></span>
+                <p class="gallery-selected-brand" hidden></p>
                 <h3 class="gallery-selected-product" hidden></h3>
-                <p></p>
+                <div class="gallery-fit-summary gallery-recommendation-fit" hidden>
+                  <h4>이 제품은 내 피부에 잘 맞을까요?</h4>
+                  <p class="gallery-recommendation-status"></p>
+                  <h4>이렇게 판단했어요</h4>
+                  <p class="gallery-recommendation-reason"></p>
+                </div>
+                <figure class="gallery-evidence" hidden>
+                  <figcaption>주요 성분과 내 피부</figcaption>
+                  <div class="gallery-radar"><ul aria-label="성분과 피부 고민의 관계"></ul></div>
+                  <p class="gallery-ingredient-detail" aria-live="polite"></p>
+                </figure>
+                <p class="gallery-selected-ingredients" hidden></p>
                 <p class="gallery-description" hidden></p>
-                <div class="gallery-key-ingredients"><strong>주요 성분</strong><p></p></div>
                 <div class="gallery-product-links">
                   <a class="gallery-source" target="_blank" rel="noopener noreferrer" hidden>더 알아보기 ↗</a>
                   <a class="gallery-purchase" target="_blank" rel="noopener noreferrer" hidden>구매하기 ↗</a>
@@ -312,21 +370,22 @@
               <div class="gallery-purpose-items"></div>
               <a href="#section-04">다시 분석하기 ↗</a>
             </section>
+            <dialog class="gallery-summary-dialog" id="gallery-summary-dialog" aria-labelledby="gallery-purpose-title">
+              <div class="gallery-summary-glass">
+                <form method="dialog"><button type="submit" aria-label="피부 분석 요약 닫기" autofocus>×</button></form>
+              </div>
+            </dialog>
             <a class="gallery-return" href="#section-04">내 피부 탐색하기</a>
           </div>
         </section>
       </div>
     </div>
   </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <a class="wordmark" href="#top" aria-label="Truvie 페이지 상단"><img class="brand-logo" src="assets/truvie-wordmark-portfolio.png" width="606" height="213" alt="" hidden><span class="brand-wordmark" aria-hidden="true">Truvie</span></a>
-      <a href="#top">페이지 상단으로 <span aria-hidden="true">↑</span></a>
+  <footer class="site-footer" id="truvie-footer">
+    <div class="footer-meta">
+      <span class="wordmark" role="img" aria-label="Truvie"><img class="brand-logo" src="assets/truvie-wordmark-portfolio.png" width="606" height="213" alt="" hidden><span class="brand-wordmark" aria-hidden="true">Truvie</span></span>
+      <p class="footer-credit"><span>© 2026 TRUVIE.</span> <span>Brand Concept Project.</span></p>
     </div>
   </footer>
-  <button class="back-to-top" type="button" aria-label="맨 위로 이동" disabled>
-    <span aria-hidden="true">↑</span>
-  </button>
 </body>
 </html>
