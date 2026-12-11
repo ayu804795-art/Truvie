@@ -249,7 +249,7 @@ const concernAnalysis = (() => {
     const nodeIds = new Set([...previous.nodes.keys(), ...destination.nodes.keys()]);
     const edgeIds = new Set([...previous.edges.keys(), ...destination.edges.keys()]);
     // A single animation clock keeps connector endpoints attached to the moving boxes.
-    const clock = new Animation(new KeyframeEffect(null, [], { duration: 740 }), document.timeline);
+    const clock = new Animation(new KeyframeEffect(null, [], { duration: 1100 }), document.timeline);
     motion = clock;
     clock.play();
     if (index !== 0) {
@@ -257,12 +257,12 @@ const concernAnalysis = (() => {
         { "--analysis-result-energy": 0 },
         { "--analysis-result-energy": 1, offset: .38 },
         { "--analysis-result-energy": 0 },
-      ], { delay: 480, duration: 260, easing: "ease-in-out" });
+      ], { delay: 700, duration: 400, easing: "ease-in-out" });
     }
     let frame;
     const paint = () => {
       const time = clock.effect.getComputedTiming().progress ?? 0;
-      const position = Math.min(1, time * 740 / 520);
+      const position = Math.min(1, time * 1100 / 900);
       const eased = 1 - (1 - position) ** 4;
       const nodes = new Map();
       const edges = new Map();
@@ -276,10 +276,10 @@ const concernAnalysis = (() => {
         for (const property of ["x", "y", "w", "h"]) {
           node[property] = from[property] + (to[property] - from[property]) * eased;
         }
-        const onset = to.tone === output ? 380 : to.stage * 95;
-        const reveal = clamp((time * 740 - onset) / (to.tone === output ? 300 : 260));
-        node.opacity = after ? (before ? Math.max(reveal, from.opacity * (1 - clamp(time * 740 / 145))) : reveal)
-          : from.opacity * (1 - clamp(time * 740 / 150));
+        const onset = to.tone === output ? 400 : to.stage * 200;
+        const reveal = clamp((time * 1100 - onset) / 650);
+        node.opacity = after ? (before ? Math.max(reveal, from.opacity * (1 - clamp(time * 1100 / 145))) : reveal)
+          : from.opacity * (1 - clamp(time * 1100 / 150));
         const textProgress = sameText ? 1 : position < .32 ? 1 - position / .32 : Math.min(1, (position - .32) / .35);
         const room = Math.max(0, Math.min(1, (node.w / (after ?? before).w - .72) / .28));
         node.textOpacity = textProgress * room;
@@ -290,7 +290,7 @@ const concernAnalysis = (() => {
         const after = destination.edges.get(id);
         const from = before?.progress ?? 0;
         const start = after ? 25 + after.stage * 85 : 0;
-        const progress = clamp((time * 740 - start) / (after ? 300 : 150));
+        const progress = clamp((time * 1100 - start) / (after ? 300 : 150));
         edges.set(id, { ...(after ?? before), progress: after ? progress : from * (1 - progress) });
       }
       draw(current = { nodes, edges });
